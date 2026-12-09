@@ -1,0 +1,60 @@
+// Main screen: the clips side by side (iPad) or stacked (iPhone), how they were lined up, and the controls.
+import SwiftUI
+
+struct PlaybackView: View {
+    @Bindable var model: PlaybackModel
+    let onClose: () -> Void
+
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    var body: some View {
+        VStack(spacing: 12) {
+            videos
+            if let note = alignmentNote {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            PlaybackControls(model: model)
+        }
+        .padding()
+        .navigationTitle("Swing")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Choose Other Swings", action: onClose)
+            }
+        }
+    }
+
+    private var videos: some View {
+        let layout = sizeClass == .regular ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 6))
+        return layout {
+            ForEach(model.players.indices, id: \.self) { index in
+                PlayerLayerView(player: model.players[index])
+                    .background(.black)
+                    .clipShape(.rect(cornerRadius: 8))
+                    .overlay(alignment: .topLeading) {
+                        if model.players.count > 1 {
+                            Text("Clip \(index + 1)")
+                                .font(.caption.bold())
+                                .padding(6)
+                                .background(.thinMaterial, in: .capsule)
+                                .padding(8)
+                        }
+                    }
+                    .accessibilityLabel("Clip \(index + 1) video")
+            }
+        }
+    }
+
+    private var alignmentNote: String? {
+        switch model.swing.alignment.source {
+        case .singleClip: nil
+        case .impactSound: "Lined up on the sound of impact."
+        case .swingPhase: "No clear impact sound, so lined up on the swing itself. Step to impact and nudge if it's out."
+        case .notFound: "Couldn't find impact in both clips. Use the nudge buttons to line them up."
+        }
+    }
+}
