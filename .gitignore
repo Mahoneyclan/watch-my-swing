@@ -1,0 +1,21 @@
+# Security: never commit secrets or signing material.
+*.xcconfig
+.env
+.env.*
+*.p8
+*.p12
+*.pem
+*.key
+*.mobileprovision
+Secrets.local.plist
+
+# macOS
+.DS_Store
+
+# Xcode per-user files and build output
+xcuserdata/
+DerivedData/
+build/
+.build/
+.swiftpm/
+*.xcresult
