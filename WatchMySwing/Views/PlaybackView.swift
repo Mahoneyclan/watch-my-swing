@@ -23,7 +23,7 @@ struct PlaybackView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Choose Other Swings", action: onClose)
+                Button("Done", action: onClose)
             }
         }
     }

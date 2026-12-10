@@ -1,0 +1,158 @@
+// The filming screen: the live camera, what the app is doing, the club, Keep That, and this session's swings.
+import SwiftUI
+
+struct SessionView: View {
+    @Bindable var model: SessionModel
+    let onClose: () -> Void
+
+    @AppStorage(ClubGroup.storageKey) private var savedClub = ClubGroup.driver
+    @State private var review: PlaybackModel?
+    @State private var reviewFailure: String?
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            CameraPreviewView(session: model.camera.previewSession, isRunning: model.status != .starting)
+                .ignoresSafeArea()
+            VStack(spacing: 12) {
+                topBar
+                Spacer()
+                if let replay = model.replay {
+                    ReplayView(swing: replay, onFinish: model.replayFinished)
+                        .id(replay.id)
+                        .frame(maxWidth: 720, maxHeight: 520)
+                        .padding(.horizontal)
+                }
+                Spacer()
+                messages
+                bottomBar
+            }
+            .padding(.vertical)
+        }
+        .task { await model.start() }
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onChange(of: model.club) { _, club in savedClub = club }
+        .sheet(isPresented: Binding(get: { review != nil }, set: { if !$0 { closeReview() } })) {
+            if let review {
+                NavigationStack { PlaybackView(model: review, onClose: closeReview) }
+            }
+        }
+    }
+
+    private var topBar: some View {
+        HStack {
+            Menu {
+                Picker("Club", selection: $model.club) {
+                    ForEach(ClubGroup.allCases) { Text($0.label).tag($0) }
+                }
+            } label: {
+                Label(model.club.label, systemImage: "figure.golf")
+                    .frame(minHeight: 44)
+                    .padding(.horizontal, 12)
+                    .background(.regularMaterial, in: .capsule)
+            }
+            .accessibilityLabel("Club: \(model.club.label). Change club.")
+            Spacer()
+            Text(statusText)
+                .font(.headline)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(.regularMaterial, in: .capsule)
+            Spacer()
+            Button(model.status == .ended ? "Close" : "End Session") {
+                Task {
+                    await model.end()
+                    onClose()
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.red)
+            .frame(minHeight: 44)
+            .disabled(model.status == .ending)
+        }
+        .padding(.horizontal)
+    }
+
+    @ViewBuilder private var messages: some View {
+        if let failure = model.failure {
+            VStack(spacing: 8) {
+                FailureView(message: failure.message, details: failure.details)
+                if failure.opensSettings, let settings = URL(string: UIApplication.openSettingsURLString) {
+                    Button("Open Settings") { openURL(settings) }
+                        .buttonStyle(.bordered)
+                        .frame(minHeight: 44)
+                }
+            }
+            .padding(.horizontal)
+            .background(.regularMaterial, in: .rect(cornerRadius: 12))
+            .padding(.horizontal)
+        }
+        if let reviewFailure {
+            FailureView(message: "That swing couldn't be opened.", details: reviewFailure)
+                .background(.regularMaterial, in: .rect(cornerRadius: 12))
+                .padding(.horizontal)
+        }
+        if model.isWarm {
+            Label("The device is warm, so filming has dropped to 120 fps.", systemImage: "thermometer.high")
+                .font(.footnote)
+                .padding(8)
+                .background(.regularMaterial, in: .capsule)
+        }
+    }
+
+    private var bottomBar: some View {
+        VStack(spacing: 10) {
+            Button {
+                Task { await model.keepThat() }
+            } label: {
+                Label("Keep That", systemImage: "square.and.arrow.down")
+                    .frame(minHeight: 44)
+                    .padding(.horizontal)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(!isFilming)
+            .accessibilityHint("Saves the last few seconds, for a shot the app didn't hear.")
+            if !model.swings.isEmpty {
+                SwingStrip(swings: model.swings) { swing in
+                    Task { await openReview(swing) }
+                }
+            }
+        }
+    }
+
+    private var isFilming: Bool {
+        switch model.status {
+        case .listening, .heard, .captured: true
+        case .starting, .interrupted, .ending, .ended: false
+        }
+    }
+
+    private var statusText: String {
+        let rate = model.frameRate.map { " · \(Int($0)) fps" } ?? ""
+        return switch model.status {
+        case .starting: "Starting camera…"
+        case .listening: "Listening" + rate
+        case .heard: "Heard it…"
+        case .captured(let number): "Swing \(number) captured"
+        case .interrupted: "Paused: camera in use elsewhere"
+        case .ending: "Saving…"
+        case .ended: "Session ended"
+        }
+    }
+
+    private func openReview(_ swing: CapturedSwing) async {
+        reviewFailure = nil
+        do {
+            review = PlaybackModel(swing: try await swing.load())
+        } catch {
+            reviewFailure = String(describing: error)
+        }
+    }
+
+    private func closeReview() {
+        review?.tearDown()
+        review = nil
+    }
+}

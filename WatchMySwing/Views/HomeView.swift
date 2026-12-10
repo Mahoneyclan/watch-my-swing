@@ -1,0 +1,72 @@
+// The first screen: start a filming session, watch the last session's swings, or choose videos from Photos.
+import SwiftUI
+
+struct HomeView: View {
+    let lastSession: [CapturedSwing]
+    let onStartSession: (ClubGroup) -> Void
+    let onLoaded: (LoadedSwing) -> Void
+
+    @AppStorage(ClubGroup.storageKey) private var savedClub = ClubGroup.driver
+    @State private var reviewFailure: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 28) {
+                VStack(spacing: 12) {
+                    Menu {
+                        Section("Which club?") {
+                            ForEach(ClubGroup.allCases) { club in
+                                Button {
+                                    savedClub = club
+                                    onStartSession(club)
+                                } label: {
+                                    if club == savedClub {
+                                        Label(club.label, systemImage: "checkmark")
+                                    } else {
+                                        Text(club.label)
+                                    }
+                                }
+                            }
+                        }
+                    } label: {
+                        Label("Start Session", systemImage: "video")
+                            .font(.headline)
+                            .frame(minHeight: 44)
+                            .padding(.horizontal)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    Text("Set up your iPhone or iPad, pick your club and hit. Each swing is saved when the app hears the ball.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.horizontal)
+                .padding(.top)
+
+                if !lastSession.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Last session").font(.headline).padding(.horizontal)
+                        SwingStrip(swings: lastSession) { swing in
+                            Task { await open(swing) }
+                        }
+                        if let reviewFailure {
+                            FailureView(message: "That swing couldn't be opened.", details: reviewFailure)
+                                .padding(.horizontal)
+                        }
+                    }
+                }
+
+                ImportView(onLoaded: onLoaded)
+            }
+        }
+    }
+
+    private func open(_ swing: CapturedSwing) async {
+        reviewFailure = nil
+        do {
+            onLoaded(try await swing.load())
+        } catch {
+            reviewFailure = String(describing: error)
+        }
+    }
+}

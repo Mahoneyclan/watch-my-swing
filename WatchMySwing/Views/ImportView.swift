@@ -34,7 +34,7 @@ struct ImportView: View {
                         Label("Choose Swings", systemImage: "photo.on.rectangle")
                             .frame(minHeight: 44)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                 }
                 if let failure {
                     FailureView(message: failure.message, details: failure.details)
@@ -56,7 +56,7 @@ struct ImportView: View {
             selection = []
         }
         do {
-            try ImportFolder.clear()
+            try WorkingFolder.imports.clear()
             var urls: [URL] = []
             for item in items {
                 guard let movie = try await item.loadTransferable(type: ImportedMovie.self) else {
