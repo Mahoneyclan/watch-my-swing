@@ -24,6 +24,11 @@ final class SessionCoordinator {
             guard let session = self?.session, session.status != .ended else { return }
             Task { await session.otherDeviceCaptured(at: time, kept: kept) }
         }
+        link.onClipReceived = { [weak self] url, moment, momentInClip in
+            // Without a clock reading the swing can't be matched; the clip stays in the folder.
+            guard let moment, let session = self?.session else { return }
+            session.otherAngleArrived(url, moment: moment, momentInClip: momentInClip)
+        }
     }
 
     /// Start Session tapped on this device.
@@ -46,7 +51,8 @@ final class SessionCoordinator {
     /// Shown on the filming screen, so it's clear whether the other device is following.
     var linkNote: String? {
         guard let paired = link.paired else { return nil }
-        return link.status == .linked ? "Linked: \(paired.peerName)" : "Not linked: filming here only"
+        let state = link.status == .linked ? "Linked: \(paired.peerName)" : "Not linked: filming here only"
+        return [state, link.clipProblem].compactMap { $0 }.joined(separator: ". ")
     }
 
     private func apply(_ shared: SharedSession) {
@@ -74,6 +80,10 @@ final class SessionCoordinator {
             }
         }
         model.onCapture = { [weak self] time, kept in self?.link.sendCapture(at: time, kept: kept) }
+        model.onSaved = { [weak self] swing in
+            guard self?.link.paired != nil else { return }
+            self?.link.sendClip(swing.url, moment: swing.moment, momentInClip: swing.momentInClip)
+        }
         session = model
         isFilming = true
     }

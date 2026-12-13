@@ -178,6 +178,7 @@ actor FakeCamera: SwingCamera {
 
     func saveClip(_ request: CaptureRequest, to url: URL) async throws -> SavedClip {
         saved.append(request)
+        try Data(repeating: UInt8(request.id % 256), count: 1_000).write(to: url)   // So the clip can be sent.
         return SavedClip(url: url, startTime: request.start - 0.1, bytes: 1_000)
     }
 

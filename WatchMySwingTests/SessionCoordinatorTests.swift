@@ -6,7 +6,9 @@ import Testing
 
 @MainActor
 struct SessionCoordinatorTests {
-    private let folder = WorkingFolder(name: "SessionCoordinatorTests")
+    // Each device has its own folder, as on two real devices.
+    private let iPadFolder = WorkingFolder(name: "SessionCoordinatorTests-iPad")
+    private let iPhoneFolder = WorkingFolder(name: "SessionCoordinatorTests-iPhone")
 
     private struct Pair {
         let iPad: SessionCoordinator
@@ -20,11 +22,12 @@ struct SessionCoordinatorTests {
         let device = PairedDevice(pairID: "p", peerName: "other", key: Data(count: 32))
         // The two clocks are 100 s apart, as two devices' clocks would be.
         let iPadModel = LinkModel(role: .host, name: "iPad", transport: iPadLink, store: MemoryPairStore(device),
-                                  now: { 1_000 })
+                                  clips: ClipExchange(folder: iPadFolder), now: { 1_000 })
         let iPhoneModel = LinkModel(role: .joiner, name: "iPhone", transport: iPhoneLink,
-                                    store: MemoryPairStore(device), now: { 1_100 })
-        let pair = Pair(iPad: SessionCoordinator(link: iPadModel, folder: folder, makeCamera: { FakeCamera() }),
-                        iPhone: SessionCoordinator(link: iPhoneModel, folder: folder, makeCamera: { FakeCamera() }),
+                                    store: MemoryPairStore(device), clips: ClipExchange(folder: iPhoneFolder),
+                                    now: { 1_100 })
+        let pair = Pair(iPad: SessionCoordinator(link: iPadModel, folder: iPadFolder, makeCamera: { FakeCamera() }),
+                        iPhone: SessionCoordinator(link: iPhoneModel, folder: iPhoneFolder, makeCamera: { FakeCamera() }),
                         iPadLink: iPadLink, iPhoneLink: iPhoneLink)
         connect(pair)
         return pair
@@ -196,5 +199,32 @@ struct SessionCoordinatorTests {
 
         #expect(iPad.swings.count == 1)
         #expect(iPad.swings.first?.impactInClip == nil)
+    }
+
+    @Test func eachDeviceEndsUpWithBothAnglesOfTheSameSwing() async throws {
+        let pair = linkedPair()
+        pair.iPad.startHere(club: .driver, side: .back)
+        pump(pair)
+        let iPad = try #require(pair.iPad.session)
+        let iPhone = try #require(pair.iPhone.session)
+        await iPad.start()
+        await iPhone.start()
+
+        await iPad.handle(.impact(1_005))      // The same moment is 1 105 on the iPhone's clock.
+        pump(pair)
+        await iPad.handle(.mediaReached(1_010))
+        await iPhone.handle(.mediaReached(1_110))
+        // Clip pieces are handled in the background: keep passing messages until both clips have arrived.
+        await settle {
+            pump(pair)
+            return iPad.swings.first?.otherAngle != nil && iPhone.swings.first?.otherAngle != nil
+        }
+
+        let onIPad = try #require(iPad.swings.first)
+        let onIPhone = try #require(iPhone.swings.first)
+        let iPhoneClipOnIPad = try #require(onIPad.otherAngle)
+        #expect(try Data(contentsOf: iPhoneClipOnIPad.url) == Data(contentsOf: onIPhone.url))
+        #expect(iPhoneClipOnIPad.momentInClip == onIPhone.momentInClip)
+        #expect(onIPhone.otherAngle?.momentInClip == onIPad.momentInClip)
     }
 }

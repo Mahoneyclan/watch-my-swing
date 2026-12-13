@@ -65,7 +65,9 @@ struct SwingLoader: Sendable {
     /// Body tracking every 1/30 s is enough to find the swing; the nudge buttons fine-tune.
     var poseInterval = 1.0 / 30
 
-    func load(_ urls: [URL], progress: @escaping @MainActor @Sendable (LoadStep) -> Void) async throws -> LoadedSwing {
+    /// `knownOffset`: how far apart the clips are, when that's already known (clips from linked devices).
+    func load(_ urls: [URL], knownOffset: Double? = nil,
+              progress: @escaping @MainActor @Sendable (LoadStep) -> Void) async throws -> LoadedSwing {
         guard (1...2).contains(urls.count) else { throw SwingLoadError.wrongClipCount }
         await progress(.readingClips)
         var clips: [LoadedClip] = []
@@ -73,7 +75,11 @@ struct SwingLoader: Sendable {
 
         var alignment = ClipAlignment(offset: 0, source: .singleClip)
         if clips.count == 2 {
-            alignment = try await align(urls, progress: progress)
+            if let knownOffset {
+                alignment = ClipAlignment(offset: knownOffset, source: .sharedClock)
+            } else {
+                alignment = try await align(urls, progress: progress)
+            }
         }
         if let timeline = LoadedSwing.timeline(clips: clips, offset: alignment.offset) {
             return LoadedSwing(clips: clips, alignment: alignment, timeline: timeline)

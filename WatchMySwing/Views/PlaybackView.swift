@@ -53,6 +53,7 @@ struct PlaybackView: View {
         switch model.swing.alignment.source {
         case .singleClip: nil
         case .impactSound: "Lined up on the sound of impact."
+        case .sharedClock: "Lined up by the two devices' shared clock. Nudge if it's a frame out."
         case .swingPhase: "No clear impact sound, so lined up on the swing itself. Step to impact and nudge if it's out."
         case .notFound: "Couldn't find impact in both clips. Use the nudge buttons to line them up."
         }

@@ -15,6 +15,11 @@ enum LinkMessage: Codable, Equatable, Sendable {
     case session(SharedSession)
     // A strike heard, or Keep That tapped, on the sender, at this time on the sender's clock.
     case capture(time: Double, kept: Bool)
+    // Sending a saved clip to the other device (see ClipExchange).
+    case clipOffer(ClipOffer)
+    case clipWant(id: String, from: Int)
+    case clipPiece(id: String, offset: Int, data: Data)
+    case clipReceived(id: String)
 }
 
 enum LinkError: Error, Equatable {

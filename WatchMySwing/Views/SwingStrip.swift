@@ -38,10 +38,12 @@ struct SwingStrip: View {
 
     private func details(for swing: CapturedSwing) -> String {
         let size = swing.bytes.formatted(.byteCount(style: .file))
-        return swing.impactInClip == nil ? "Kept · \(size)" : size
+        let angles = swing.otherAngle == nil ? "" : "2 angles · "
+        return angles + (swing.impactInClip == nil ? "Kept · \(size)" : size)
     }
 
     private func accessibilityText(for swing: CapturedSwing) -> String {
         "Swing \(swing.number), \(swing.club.label)" + (swing.impactInClip == nil ? ", kept by hand" : "")
+            + (swing.otherAngle == nil ? "" : ", both angles")
     }
 }

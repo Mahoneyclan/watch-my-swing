@@ -3,6 +3,8 @@
 enum AlignmentSource: Sendable, Equatable {
     case singleClip
     case impactSound
+    /// Both clips were saved by linked devices, so the shared clock says where the swing is in each.
+    case sharedClock
     case swingPhase
     case notFound
 }

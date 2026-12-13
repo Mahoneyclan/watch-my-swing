@@ -1,24 +1,36 @@
-# WatchMySwing roadmap (agreed 9 Dec 2026)
+# WatchMySwing roadmap (agreed 9 Dec 2026, updated 13 Dec 2026)
 
 DeepSwing-style swing analysis combined with two camera angles of the same swing. Each slice is a
 working piece the owner tries before the next starts, and gets its own detailed plan, approved before
 building. Every screen works with **one camera or two**. Everything runs on the device: no cloud,
 account or subscription. Devices: iPhone 16 / iPad Air M1 or newer, iOS 26 or later.
 
-| # | Slice | What you get | Usable result | Biggest risk |
-|---|---|---|---|---|
-| 1 | Line up and play | Pick one or two videos from Photos; lined up on the impact sound (swing phase as backup); side by side, frame by frame, 1/4 and 1/8 speed, nudge | Review two imported angles | Smooth playback of two slow-mo videos at once on a real iPad |
-| 2 | Hands-free capture (one device) | Session: each swing kept automatically on impact, "Swing captured", instant replay | One-camera app | Missing quiet shots; battery and heat |
-| 3 | iPhone + iPad linked | iPad controller, iPhone camera; live preview; both keep the same swing; clip sent to the iPad | Two-angle recorder at the range | Link drops at the range |
-| 4 | Saved swings + compare | Past swings (date, club, note, thumbnail, storage used, delete unwanted swings, save chosen swings); compare two swings lined up by phase | Track progress | 240 fps clips filling the device |
-| 5 | Swing analysis + Apple Intelligence | Phases; body checks per angle (tempo, head, sway, posture, impact position, turn if accurate); automatic lines; friendly tips and session summary worded by Apple Intelligence from measured facts only, pre-written tips when it's unavailable | The friend's comments | A confident wrong number; body tracking in poor light |
-| 6 | Live coaching | Readings and cues while you hit, maybe spoken | Feedback without walking over | Heat and battery |
-| 6a | Voice commands | During a session, say "Watch my swing, ...": change club, replay, delete that, keep that, stop; the app says back what it understood. On-device speech recognition, only while a session runs; tap controls always stay | Hands-free control | Missed or wrong words at a distance, in wind or range noise (fallback: AirPods microphone) |
-| 7 | Drawing tools | Lines, angles, circles, swing planes on either view, kept with the clip | Mark up swings; fallback for club path | Drawings staying put while scrubbing |
-| 8 | Ball flight trace | Ball path drawn on the video | See the shot shape | Small, fast ball hard to follow |
-| 9 | Club path trace | Clubhead trail (mainly down-the-line); small trial first; our own detector trained on labelled frames of the owner's swings | See the path | Detector not good enough |
-| 10 | Ghost swing | Ghost of your own best swing (2D first, 3D later) | Swing along | 3D accuracy |
-| 11 | Ask about your swing | Questions answered by Apple Intelligence from this swing's measurements only | Conversation with "the friend" | Answers that sound sure but aren't |
+| # | Slice | What you get | Usable result | Biggest risk | Status (13 Dec) |
+|---|---|---|---|---|---|
+| 1 | Line up and play | Pick one or two videos from Photos; lined up on the impact sound (swing phase as backup); side by side, frame by frame, 1/4 and 1/8 speed, nudge | Review two imported angles | Smooth playback of two slow-mo videos at once on a real iPad | Built, tested |
+| 2 | Hands-free capture (one device) | Session: each swing kept automatically on impact, "Swing captured", instant replay; Keep That; front/back camera; rumble filter and video recovery after the first range test | One-camera app | Missing quiet shots; battery and heat | Built, range-tested 13 Dec; orientation fix to confirm |
+| 3 | iPhone + iPad linked | Either device controls (start, end, club, camera, Keep That); a strike heard by either saves on both; clips exchanged; both angles reviewed side by side on either device, framed alike (same golfer height, feet visible); framing check while filming; live picture later | Two-angle recorder at the range | Link drops at the range | Phases A–C built; D clip exchange built 13 Dec (both angles on either device, lined up by the shared clock); matched framing in the review next. **Working product due Sat 19 Dec** |
+| 4 | Saved swings + compare | Past swings (date, club, note, thumbnail, storage used, delete unwanted swings, save chosen swings); compare two swings lined up by phase | Track progress | 240 fps clips filling the device | Next after 3 |
+| 5 | Swing analysis + Apple Intelligence | Phases; body checks per angle (from behind: spine tilt, knee flex; face-on: head, sway, side bend; plus tempo, impact position, turn if accurate); automatic lines; friendly tips and session summary worded by Apple Intelligence from measured facts only, pre-written tips when it's unavailable | The friend's comments | A confident wrong number; body tracking in poor light | Research first (see below); prototype stills made 13 Dec |
+| 6 | Live coaching | Readings and cues while you hit, maybe spoken | Feedback without walking over | Heat and battery | Planned |
+| 6a | Voice commands | During a session, say "Watch my swing, ...": change club, replay, delete that, keep that, stop; the app says back what it understood. On-device speech recognition, only while a session runs; tap controls always stay | Hands-free control | Missed or wrong words at a distance, in wind or range noise (fallback: AirPods microphone) | Planned |
+| 7 | Drawing tools | Lines, angles, circles, swing planes on either view, kept with the clip | Mark up swings; fallback for club path | Drawings staying put while scrubbing | Planned |
+| 8 | Ball flight trace | Ball path drawn on the video | See the shot shape | Small, fast ball hard to follow | Planned |
+| 9 | Club path trace | Clubhead trail (mainly down-the-line); small trial first; our own detector trained on labelled frames of the owner's swings | See the path | Detector not good enough | Planned |
+| 10 | Ghost swing | Ghost of your own best swing (2D first, 3D later) | Swing along | 3D accuracy | Planned |
+| 11 | Ask about your swing | Questions answered by Apple Intelligence from this swing's measurements only | Conversation with "the friend" | Answers that sound sure but aren't | Planned |
+| T | TestFlight | The app on TestFlight so others can install it. Must work fully with a single device; a second device only adds the other angle. A TestFlight build counts as Released: privacy policy, support page, usability checks, ARCHITECTURE.md, SECURITY.md, release checklist | Others can try it | Released-level work adds days; Beta App Review | Needed (owner, 13 Dec 2026); timing to confirm |
+| R | Store release and collateral | Released standards (public repo, support page, privacy policy, App Store listing); App Store screenshots and preview video and GitHub images made from real two-angle swings (back cameras, golfers framed well, with their OK to be shown) | Others can use it | Footage of people who haven't agreed to be shown; App Review | Later: not needed until after TestFlight (owner, 13 Dec 2026) |
+
+## This week: working product by Saturday 19 Dec 2026
+| Day | Work |
+|---|---|
+| Mon 14 | Orientation fixed for good; owner tests shared controls and framing check |
+| Tue 15 | One swing saved on both devices: owner's home test (built 13 Dec) |
+| Wed 16 | Clips sent to the other device |
+| Thu 17 | Two-angle review on either device: lined up at impact, framed alike |
+| Fri 18 | Fixes from tests, full test run, commit |
+| Sat 19 | Range test with the back cameras |
 
 ## Before slice 5
 - Research how to improve swing dynamics from body measurements: which measurements matter (tempo,

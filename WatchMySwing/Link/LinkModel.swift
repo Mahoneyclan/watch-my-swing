@@ -32,18 +32,25 @@ final class LinkModel {
     @ObservationIgnored var onSharedChange: (@MainActor (SharedSession) -> Void)?
     /// Called when the other device captures a swing, with the time already on this device's clock.
     @ObservationIgnored var onRemoteCapture: (@MainActor (_ time: Double, _ kept: Bool) -> Void)?
+    /// Called when a clip from the other device has arrived. `moment` is on this device's clock; nil if the
+    /// clock gap isn't known yet.
+    @ObservationIgnored var onClipReceived: (@MainActor (_ url: URL, _ moment: Double?, _ momentInClip: Double) -> Void)?
+    /// A plain message when a clip couldn't be sent or saved; shown on the filming screen.
+    private(set) var clipProblem: String?
 
     private let transport: LinkTransport
     private let store: PairStore
     private let name: String
     private let now: @Sendable () -> Double
+    private let clips: ClipExchange
     private var pairing: PairingSession?
     private var listening: Task<Void, Never>?
     private var pinging: Task<Void, Never>?
     private var nextPing = 0
 
-    init(role: LinkRole, name: String, transport: LinkTransport, store: PairStore,
+    init(role: LinkRole, name: String, transport: LinkTransport, store: PairStore, clips: ClipExchange = ClipExchange(),
          now: @escaping @Sendable () -> Double = { CMClockGetTime(CMClockGetHostTimeClock()).seconds }) {
+        self.clips = clips
         self.role = role
         self.name = name
         self.transport = transport
@@ -109,6 +116,13 @@ final class LinkModel {
         transport.send(.capture(time: time, kept: kept))
     }
 
+    /// Queues a saved clip for the other device. It goes when linked, one clip at a time.
+    func sendClip(_ url: URL, moment: Double, momentInClip: Double) {
+        Task {
+            apply(await clips.send(url, moment: moment, momentInClip: momentInClip))
+        }
+    }
+
     func forget() {
         stopRunning()
         do {
@@ -133,6 +147,7 @@ final class LinkModel {
                 clock.reset()
                 transport.send(.session(shared))
                 startPinging()
+                Task { sendIfLinked(await clips.resume()) }
             }
         case .message(let message):
             receive(message)
@@ -161,6 +176,8 @@ final class LinkModel {
             // that swing is then saved on one device only.
             guard let local = clock.localTime(forRemote: time) else { return }
             onRemoteCapture?(local, kept)
+        case .clipOffer, .clipWant, .clipPiece, .clipReceived:
+            Task { apply(await clips.receive(message)) }
         case .session(let incoming):
             guard pairing == nil, incoming.wins(over: shared) else { return }
             let changed = !incoming.sameSettings(as: shared)
@@ -178,6 +195,20 @@ final class LinkModel {
                 fail("The devices couldn't be linked. Try again.", details: String(describing: error))
             }
         }
+    }
+
+    private func apply(_ result: ClipExchangeResult) {
+        sendIfLinked(result.replies)
+        if let problem = result.problem { clipProblem = problem }
+        if let clip = result.received {
+            onClipReceived?(clip.url, clock.localTime(forRemote: clip.moment), clip.momentInClip)
+        }
+    }
+
+    /// Unlinked, the clip waits in the queue and is offered again on reconnect.
+    private func sendIfLinked(_ messages: [LinkMessage]) {
+        guard status == .linked else { return }
+        messages.forEach(transport.send)
     }
 
     private func finishPairingIfDone() {

@@ -12,6 +12,7 @@
 		0C3FABE6FB85FE9D88AAB2EF /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49E457ACFD6BA899B1508A6A /* TestSupport.swift */; };
 		17BCCEE2005690113AAC19D7 /* PlaybackModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57705C92FC2B4358DD92F3AC /* PlaybackModel.swift */; };
 		1AF29DEB42D652BC8D4A1AE0 /* LinkProtocolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AB3F4EFA52DCBDAF36D5E5C /* LinkProtocolTests.swift */; };
+		1F130ABF71C45F65C3B01EF4 /* ClipExchange.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0458C791A5F41352A5F0B66 /* ClipExchange.swift */; };
 		1F1C500F51351065E755097F /* SwingStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 078C9B122A8C0E3846D3EAC2 /* SwingStrip.swift */; };
 		1FF252BC4BD88AEC5C9E166E /* SessionFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DC3DCDE7881D48B04DD38A1 /* SessionFlow.swift */; };
 		2B3C9EBD82AF91BA5ECDE258 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F82857E194F48742EEA741CA /* Assets.xcassets */; };
@@ -64,6 +65,7 @@
 		E6C918E482047373531A50FA /* ImportedMovie.swift in Sources */ = {isa = PBXBuildFile; fileRef = B61D966FBBF43AB2939EB5C2 /* ImportedMovie.swift */; };
 		E6EFE5AC0EBE0FB9DA9D493C /* PairStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B0EC9318050C9B77281F11C /* PairStore.swift */; };
 		EA7C20393C24AE0FAC183A78 /* DashcamBufferTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 294492EC46AEBE728A23ED62 /* DashcamBufferTests.swift */; };
+		EF399B868CF7B1571D245083 /* ClipExchangeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0851F5A4A5117B060C875E2 /* ClipExchangeTests.swift */; };
 		F397752D169D69ED0B2328CC /* PairingSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE7883ABE9C65DC1F526D7A8 /* PairingSession.swift */; };
 		FA8C2B98316A88676C05DDFD /* BodyPose.swift in Sources */ = {isa = PBXBuildFile; fileRef = 194C4DD6D9EF2675F86AB669 /* BodyPose.swift */; };
 		FD39EFDC2DB77F70AF5DDE2E /* SessionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A5264913876041E87EFF294 /* SessionView.swift */; };
@@ -130,6 +132,7 @@
 		AAF7ABEC804E228342996B8A /* SessionCoordinatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCoordinatorTests.swift; sourceTree = "<group>"; };
 		AD01C33FF88E64A1465CFEDD /* SessionModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionModel.swift; sourceTree = "<group>"; };
 		AECAA611F276AA48F0781CA7 /* LinkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkView.swift; sourceTree = "<group>"; };
+		B0458C791A5F41352A5F0B66 /* ClipExchange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipExchange.swift; sourceTree = "<group>"; };
 		B587043E87A0DF3B7F01BD63 /* LinkModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkModelTests.swift; sourceTree = "<group>"; };
 		B61D966FBBF43AB2939EB5C2 /* ImportedMovie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportedMovie.swift; sourceTree = "<group>"; };
 		BF4483D759C45CE2E8A6566A /* WorkingFolder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkingFolder.swift; sourceTree = "<group>"; };
@@ -138,6 +141,7 @@
 		D7F25E859CD77F26854A041A /* SwingCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingCamera.swift; sourceTree = "<group>"; };
 		DE7883ABE9C65DC1F526D7A8 /* PairingSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingSession.swift; sourceTree = "<group>"; };
 		E0813FC29E83C525C64FE476 /* PlayerLayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerLayerView.swift; sourceTree = "<group>"; };
+		F0851F5A4A5117B060C875E2 /* ClipExchangeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipExchangeTests.swift; sourceTree = "<group>"; };
 		F82857E194F48742EEA741CA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F9232F46D15DFE4F2F2D4E5A /* ClockSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClockSync.swift; sourceTree = "<group>"; };
 		F97D65834A6AC9F81D4FAB3A /* SwingLoaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwingLoaderTests.swift; sourceTree = "<group>"; };
@@ -280,6 +284,7 @@
 		DD5D4561A0618754945AAABD /* Link */ = {
 			isa = PBXGroup;
 			children = (
+				B0458C791A5F41352A5F0B66 /* ClipExchange.swift */,
 				F9232F46D15DFE4F2F2D4E5A /* ClockSync.swift */,
 				4A23E2A3700A85316C6CC6CF /* LinkMessage.swift */,
 				2670EBFC5ADA6A9B14AC66F7 /* LinkModel.swift */,
@@ -294,6 +299,7 @@
 		ECD113F28E6840162F8F1499 /* WatchMySwingTests */ = {
 			isa = PBXGroup;
 			children = (
+				F0851F5A4A5117B060C875E2 /* ClipExchangeTests.swift */,
 				294492EC46AEBE728A23ED62 /* DashcamBufferTests.swift */,
 				1F77C7D2478564E953C6E499 /* FramingCheckTests.swift */,
 				49D217C05D36588F5A1BF9BE /* ImpactDetectorTests.swift */,
@@ -418,6 +424,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				EF399B868CF7B1571D245083 /* ClipExchangeTests.swift in Sources */,
 				EA7C20393C24AE0FAC183A78 /* DashcamBufferTests.swift in Sources */,
 				AE3793E9CBBB904B19450934 /* FramingCheckTests.swift in Sources */,
 				DEC087D01FFED2D3B2813A0A /* ImpactDetectorTests.swift in Sources */,
@@ -443,6 +450,7 @@
 				B7E23A4587596AE8ABAA7902 /* CameraPreviewView.swift in Sources */,
 				8A5C982255870B67D01E8E4A /* CameraRecorder.swift in Sources */,
 				8D653F5ED7FE9E26FA237F39 /* ClipAligner.swift in Sources */,
+				1F130ABF71C45F65C3B01EF4 /* ClipExchange.swift in Sources */,
 				851E93925716873DAC79B344 /* ClipWriter.swift in Sources */,
 				DB4E6A9C09E725FAF38A9757 /* ClockSync.swift in Sources */,
 				680E4AEBCAFB9A74FFB0CB4A /* ClubGroup.swift in Sources */,
