@@ -1,10 +1,14 @@
-// The app's root: the home screen, a filming session over it, and the player for chosen or captured swings.
+// The app's root: the link to the other device, the home screen, a filming session over it, and the player for chosen or captured swings.
 import SwiftUI
 
 struct ContentView: View {
     @State private var playback: PlaybackModel?
-    @State private var session: SessionModel?
-    @State private var isFilming = false
+    @AppStorage(CameraSide.storageKey) private var cameraSide = CameraSide.back
+    @State private var coordinator = SessionCoordinator(
+        link: LinkModel(role: UIDevice.current.userInterfaceIdiom == .pad ? .host : .joiner,
+                        name: UIDevice.current.model, transport: NetworkLink(), store: KeychainPairStore()),
+        makeCamera: { CameraRecorder() })
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -14,21 +18,24 @@ struct ContentView: View {
                     self.playback = nil
                 }
             } else {
-                HomeView(lastSession: session?.swings ?? [], onStartSession: startSession) { swing in
+                HomeView(link: coordinator.link, lastSession: coordinator.session?.swings ?? [],
+                         onStartSession: startSession) { swing in
                     playback = PlaybackModel(swing: swing)
                 }
                 .navigationTitle("WatchMySwing")
             }
         }
-        .fullScreenCover(isPresented: $isFilming) {
-            if let session {
-                SessionView(model: session) { isFilming = false }
+        .onChange(of: scenePhase, initial: true) {
+            if scenePhase == .active { coordinator.link.connect() }
+        }
+        .fullScreenCover(isPresented: $coordinator.isFilming) {
+            if let session = coordinator.session {
+                SessionView(model: session, linkNote: coordinator.linkNote) { coordinator.endHere() }
             }
         }
     }
 
     private func startSession(with club: ClubGroup) {
-        session = SessionModel(club: club, camera: CameraRecorder())
-        isFilming = true
+        coordinator.startHere(club: club, side: cameraSide)
     }
 }

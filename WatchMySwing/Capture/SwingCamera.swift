@@ -2,6 +2,17 @@
 // tested with a fake. The real one is CameraRecorder.
 import AVFoundation
 
+/// Which camera films. Raw values are stored in settings: permanent, never rename.
+enum CameraSide: String, CaseIterable, Sendable, Codable {
+    case back
+    case front
+
+    static let storageKey = "cameraSide"
+
+    var other: CameraSide { self == .back ? .front : .back }
+    var position: AVCaptureDevice.Position { self == .back ? .back : .front }
+}
+
 enum CameraEvent: Sendable, Equatable {
     /// Filming has begun, at this many frames a second.
     case started(frameRate: Double)
@@ -14,6 +25,8 @@ enum CameraEvent: Sendable, Equatable {
     case resumed
     /// Filming stopped and couldn't restart. Technical detail for "Details".
     case failed(String)
+    /// How well the golfer is framed in the live picture. Sent about twice a second.
+    case framing(FramingAdvice)
 }
 
 struct SavedClip: Sendable, Equatable {
@@ -37,7 +50,8 @@ protocol SwingCamera: AnyObject, Sendable {
     /// For the live picture; nil in tests.
     var previewSession: AVCaptureSession? { get }
     /// Asks for camera and microphone permission if needed, then starts filming and listening.
-    func start(frameRate: Double) async throws -> AsyncStream<CameraEvent>
+    /// Starting again after stop() with the other side switches cameras.
+    func start(frameRate: Double, side: CameraSide) async throws -> AsyncStream<CameraEvent>
     /// Returns the frame rate actually set (the camera may not go as high as asked).
     func setFrameRate(_ frameRate: Double) async -> Double
     func saveClip(_ request: CaptureRequest, to url: URL) async throws -> SavedClip

@@ -26,6 +26,25 @@ struct SessionFlowTests {
         #expect(flow.keepThat(now: 40) == CaptureRequest(id: 1, start: 35.5, end: 40, impact: nil))
     }
 
+    /// Both linked devices heard the same strike: the second report, a moment later, is the same swing.
+    @Test func theSameStrikeHeardTwiceIsSavedOnce() {
+        var flow = SessionFlow()
+        let first = flow.impactHeard(at: 20)
+        let sameAgain = flow.impactHeard(at: 20.12)
+        let nextSwing = flow.impactHeard(at: 20.5)
+        #expect(first && !sameAgain && nextSwing)
+        #expect(flow.mediaReached(22.1).count == 2)
+    }
+
+    @Test func keepThatOnTheOtherDeviceSavesTheSameMomentHereOnceFilmed() {
+        var flow = SessionFlow()
+        let kept = flow.otherDeviceKept(at: 40)
+        let tapHereToo = flow.keepThat(now: 40.4)
+        #expect(kept && tapHereToo == nil)
+        #expect(flow.mediaReached(39.9).isEmpty)
+        #expect(flow.mediaReached(40) == [CaptureRequest(id: 1, start: 35.5, end: 40, impact: nil)])
+    }
+
     @Test func endingMidSwingKeepsWhatWasFilmed() {
         var flow = SessionFlow()
         flow.impactHeard(at: 20)

@@ -43,7 +43,7 @@ struct VisionBodyPoseReader: BodyPoseSource {
         return joints
     }
 
-    private static func visionName(_ joint: BodyJoint) -> VNHumanBodyPoseObservation.JointName {
+    static func visionName(_ joint: BodyJoint) -> VNHumanBodyPoseObservation.JointName {
         switch joint {
         case .nose: .nose
         case .neck: .neck

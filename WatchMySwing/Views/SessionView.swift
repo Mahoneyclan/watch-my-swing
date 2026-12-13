@@ -3,9 +3,12 @@ import SwiftUI
 
 struct SessionView: View {
     @Bindable var model: SessionModel
+    /// Whether the other device is following this session; nil when no device is linked.
+    var linkNote: String?
     let onClose: () -> Void
 
     @AppStorage(ClubGroup.storageKey) private var savedClub = ClubGroup.driver
+    @AppStorage(CameraSide.storageKey) private var savedSide = CameraSide.back
     @State private var review: PlaybackModel?
     @State private var reviewFailure: String?
     @Environment(\.openURL) private var openURL
@@ -13,7 +16,8 @@ struct SessionView: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            CameraPreviewView(session: model.camera.previewSession, isRunning: model.status != .starting)
+            CameraPreviewView(session: model.camera.previewSession, isRunning: model.status != .starting,
+                              side: model.side)
                 .ignoresSafeArea()
             VStack(spacing: 12) {
                 topBar
@@ -34,6 +38,7 @@ struct SessionView: View {
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .onChange(of: model.club) { _, club in savedClub = club }
+        .onChange(of: model.side) { _, side in savedSide = side }
         .sheet(isPresented: Binding(get: { review != nil }, set: { if !$0 { closeReview() } })) {
             if let review {
                 NavigationStack { PlaybackView(model: review, onClose: closeReview) }
@@ -41,36 +46,64 @@ struct SessionView: View {
         }
     }
 
+    /// Two rows so the controls stay one line each on a narrow iPhone with large text.
     private var topBar: some View {
-        HStack {
-            Menu {
-                Picker("Club", selection: $model.club) {
-                    ForEach(ClubGroup.allCases) { Text($0.label).tag($0) }
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                Menu {
+                    Picker("Club", selection: $model.club) {
+                        ForEach(ClubGroup.allCases) { Text($0.label).tag($0) }
+                    }
+                } label: {
+                    Label(model.club.label, systemImage: "figure.golf")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .frame(minHeight: 44)
+                        .padding(.horizontal, 12)
+                        .background(.regularMaterial, in: .capsule)
                 }
-            } label: {
-                Label(model.club.label, systemImage: "figure.golf")
-                    .frame(minHeight: 44)
-                    .padding(.horizontal, 12)
-                    .background(.regularMaterial, in: .capsule)
+                .accessibilityLabel("Club: \(model.club.label). Change club.")
+                Spacer(minLength: 0)
+                Button {
+                    Task { await model.switchCamera() }
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath.camera")
+                        .frame(width: 44, height: 44)
+                        .background(.regularMaterial, in: .circle)
+                }
+                .disabled(!model.canSwitchCamera)
+                .accessibilityLabel(model.side == .back ? "Switch to front camera" : "Switch to back camera")
+                Button {
+                    Task {
+                        await model.end()
+                        onClose()
+                    }
+                } label: {
+                    Text(model.status == .ended ? "Close" : "End Session")
+                        .lineLimit(1)
+                        .fixedSize()
+                        .frame(minHeight: 44)
+                        .padding(.horizontal, 12)
+                        .foregroundStyle(.white)
+                        .background(.red, in: .capsule)
+                }
+                .disabled(model.status == .ending)
             }
-            .accessibilityLabel("Club: \(model.club.label). Change club.")
-            Spacer()
             Text(statusText)
                 .font(.headline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 44)
                 .background(.regularMaterial, in: .capsule)
-            Spacer()
-            Button(model.status == .ended ? "Close" : "End Session") {
-                Task {
-                    await model.end()
-                    onClose()
-                }
+            if let linkNote {
+                Label(linkNote, systemImage: "link")
+                    .font(.footnote)
+                    .lineLimit(1)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(.regularMaterial, in: .capsule)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(.red)
-            .frame(minHeight: 44)
-            .disabled(model.status == .ending)
         }
         .padding(.horizontal)
     }
@@ -94,6 +127,17 @@ struct SessionView: View {
                 .background(.regularMaterial, in: .rect(cornerRadius: 12))
                 .padding(.horizontal)
         }
+        // Only while waiting for a swing: mid-swing the body moves and the advice would flicker.
+        if let framing = model.framing, model.status == .listening, model.replay == nil {
+            Label(framing.message, systemImage: framing == .ok ? "checkmark.circle.fill" : "viewfinder")
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(framing == .ok ? .green : .orange)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(.regularMaterial, in: .capsule)
+                .padding(.horizontal)
+        }
         if model.isWarm {
             Label("The device is warm, so filming has dropped to 120 fps.", systemImage: "thermometer.high")
                 .font(.footnote)
@@ -112,7 +156,7 @@ struct SessionView: View {
                     .padding(.horizontal)
             }
             .buttonStyle(.borderedProminent)
-            .disabled(!isFilming)
+            .disabled(!model.canKeep)
             .accessibilityHint("Saves the last few seconds, for a shot the app didn't hear.")
             if !model.swings.isEmpty {
                 SwingStrip(swings: model.swings) { swing in
@@ -122,21 +166,15 @@ struct SessionView: View {
         }
     }
 
-    private var isFilming: Bool {
-        switch model.status {
-        case .listening, .heard, .captured: true
-        case .starting, .interrupted, .ending, .ended: false
-        }
-    }
-
     private var statusText: String {
         let rate = model.frameRate.map { " · \(Int($0)) fps" } ?? ""
         return switch model.status {
         case .starting: "Starting camera…"
+        case .switching: "Switching camera…"
         case .listening: "Listening" + rate
         case .heard: "Heard it…"
         case .captured(let number): "Swing \(number) captured"
-        case .interrupted: "Paused: camera in use elsewhere"
+        case .interrupted: "Paused: camera not filming"
         case .ending: "Saving…"
         case .ended: "Session ended"
         }

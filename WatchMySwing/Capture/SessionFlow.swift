@@ -13,21 +13,50 @@ struct CaptureRequest: Equatable, Sendable {
 struct SessionFlow {
     static let secondsBefore = 3.0
     static let secondsAfter = 1.5
+    /// When both linked devices hear the same strike, the two reports land this close together: one swing.
+    static let sameStrikeSeconds = 0.3
+    /// Two Keep That taps this close together (one on each device, say) are one swing.
+    static let sameKeepSeconds = 1.0
 
     /// Swings heard but not yet filmed to the end of their window.
     private(set) var waiting: [CaptureRequest] = []
     private(set) var isEnded = false
     private var nextID = 1
+    private var recentStrikes: [Double] = []
+    private var recentKeeps: [Double] = []
 
-    mutating func impactHeard(at time: Double) {
-        guard !isEnded else { return }
+    /// A strike heard here or by the other device. Returns false if it's one already being saved.
+    @discardableResult
+    mutating func impactHeard(at time: Double) -> Bool {
+        guard !isEnded, !Self.isNear(time, recentStrikes, within: Self.sameStrikeSeconds) else { return false }
+        Self.remember(time, in: &recentStrikes)
         waiting.append(makeRequest(start: time - Self.secondsBefore, end: time + Self.secondsAfter, impact: time))
+        return true
     }
 
     /// Keep That saves the same length of clip, ending now: for a soft shot the microphone didn't hear.
     mutating func keepThat(now: Double) -> CaptureRequest? {
-        guard !isEnded else { return nil }
+        guard !isEnded, !Self.isNear(now, recentKeeps, within: Self.sameKeepSeconds) else { return nil }
+        Self.remember(now, in: &recentKeeps)
         return makeRequest(start: now - Self.secondsBefore - Self.secondsAfter, end: now, impact: nil)
+    }
+
+    /// Keep That tapped on the other device at `time` (this device's clock). Saved once filmed to that moment.
+    @discardableResult
+    mutating func otherDeviceKept(at time: Double) -> Bool {
+        guard !isEnded, !Self.isNear(time, recentKeeps, within: Self.sameKeepSeconds) else { return false }
+        Self.remember(time, in: &recentKeeps)
+        waiting.append(makeRequest(start: time - Self.secondsBefore - Self.secondsAfter, end: time, impact: nil))
+        return true
+    }
+
+    private static func isNear(_ time: Double, _ times: [Double], within seconds: Double) -> Bool {
+        times.contains { abs($0 - time) < seconds }
+    }
+
+    private static func remember(_ time: Double, in times: inout [Double]) {
+        times.append(time)
+        if times.count > 10 { times.removeFirst() }
     }
 
     /// Call as media arrives: returns the swings whose whole window has now been filmed.

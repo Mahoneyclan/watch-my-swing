@@ -36,6 +36,10 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: WatchMySwing films your swing so you can watch it back. The video stays on this device.
         NSMicrophoneUsageDescription: WatchMySwing listens for the sound of the club hitting the ball, so it knows when to save your swing. Sound stays on this device.
+        NSLocalNetworkUsageDescription: WatchMySwing links your iPhone and iPad directly, so one can film while the other shows your swing. Nothing leaves your devices.
+        NSBonjourServices:
+          - _wms-pair._tcp
+          - _wms-link._tcp
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
@@ -49,6 +53,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mahoney.watchmyswing
         PRODUCT_NAME: WatchMySwing
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         # Mac only: sandboxed. Add file or network access here when the app needs it.

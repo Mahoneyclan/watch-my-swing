@@ -2,12 +2,14 @@
 import SwiftUI
 
 struct HomeView: View {
+    let link: LinkModel
     let lastSession: [CapturedSwing]
     let onStartSession: (ClubGroup) -> Void
     let onLoaded: (LoadedSwing) -> Void
 
     @AppStorage(ClubGroup.storageKey) private var savedClub = ClubGroup.driver
     @State private var reviewFailure: String?
+    @State private var showingLink = false
 
     var body: some View {
         ScrollView {
@@ -43,6 +45,9 @@ struct HomeView: View {
                 .padding(.horizontal)
                 .padding(.top)
 
+                LinkStatusRow(link: link) { showingLink = true }
+                    .padding(.horizontal)
+
                 if !lastSession.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Last session").font(.headline).padding(.horizontal)
@@ -58,6 +63,9 @@ struct HomeView: View {
 
                 ImportView(onLoaded: onLoaded)
             }
+        }
+        .sheet(isPresented: $showingLink) {
+            LinkView(link: link) { showingLink = false }
         }
     }
 

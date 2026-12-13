@@ -1,5 +1,8 @@
 // Finds the crack of the club hitting the ball: a sudden, loud jump in sound, far above the background.
+// Low rumble is filtered out first: at an indoor range it was loud enough to hide the crack (13 Dec 2026).
 // Works on sound in chunks, so the same code can read a saved clip now and listen live later.
+
+import Foundation
 
 struct ImpactCandidate: Sendable, Equatable {
     /// Seconds, in the sound's own timeline: the first moment the crack reaches half its peak.
@@ -17,6 +20,8 @@ struct ImpactDetector {
         var minPeakToBackground: Float = 30
         /// After a crack, ignore this long so one impact isn't counted twice.
         var quietAfterSeconds: Double = 0.3
+        /// Sound below this pitch is removed before listening; the crack is mostly above it, room rumble below.
+        var highPassHz: Double = 2000
     }
 
     let sampleRate: Double
@@ -26,6 +31,9 @@ struct ImpactDetector {
     private let windowSize: Int
     private let lookbackWindows = 50
     private let backgroundWindows = 1000
+    /// Half a second of the room must be heard before anything counts as a crack; with no background yet,
+    /// even a faint tick looks huge.
+    private let minBackgroundWindows = 500
     private let peakWindows = 10
 
     // Recent sound kept for analysis. Indexes are counted from the first sample ever received.
@@ -35,6 +43,7 @@ struct ImpactDetector {
     private var energiesStart = 0
     private var nextWindowToCheck: Int
     private var quietUntilWindow = 0
+    private var filter: HighPassFilter
 
     init(sampleRate: Double, startTime: Double = 0, settings: Settings = Settings()) {
         self.sampleRate = sampleRate
@@ -42,11 +51,12 @@ struct ImpactDetector {
         self.settings = settings
         windowSize = max(1, Int(sampleRate / 1000))
         nextWindowToCheck = lookbackWindows
+        filter = HighPassFilter(cutoff: settings.highPassHz, sampleRate: sampleRate)
     }
 
     /// Adds the next chunk of sound and returns any cracks it can now confirm.
     mutating func process(_ chunk: [Float]) -> [ImpactCandidate] {
-        samples.append(contentsOf: chunk)
+        samples.append(contentsOf: filter.process(chunk))
         addWindowEnergies()
         var found: [ImpactCandidate] = []
         let windowsAvailable = energiesStart + energies.count
@@ -90,6 +100,7 @@ struct ImpactDetector {
     }
 
     private func check(window i: Int) -> ImpactCandidate? {
+        guard i >= lookbackWindows + minBackgroundWindows else { return nil }
         var recent: Float = 0
         for w in (i - lookbackWindows)..<i { recent += energy(w) }
         recent /= Float(lookbackWindows)
@@ -128,5 +139,36 @@ struct ImpactDetector {
             samples.removeFirst(keepSamplesFrom - samplesStart)
             samplesStart = keepSamplesFrom
         }
+    }
+}
+
+/// A standard two-pole high-pass filter (the "audio EQ cookbook" design). It remembers its last samples, so
+/// sound split into chunks comes out the same as sound processed in one go.
+struct HighPassFilter {
+    private let b0, b1, b2, a1, a2: Float
+    private var x1: Float = 0, x2: Float = 0, y1: Float = 0, y2: Float = 0
+    private let isPassThrough: Bool
+
+    init(cutoff: Double, sampleRate: Double) {
+        isPassThrough = cutoff <= 0 || cutoff >= sampleRate / 2
+        let w = 2 * Double.pi * max(cutoff, 1) / sampleRate
+        let alpha = sin(w) / (2 * 0.7071)
+        let a0 = 1 + alpha
+        b0 = Float((1 + cos(w)) / 2 / a0)
+        b1 = Float(-(1 + cos(w)) / a0)
+        b2 = b0
+        a1 = Float(-2 * cos(w) / a0)
+        a2 = Float((1 - alpha) / a0)
+    }
+
+    mutating func process(_ chunk: [Float]) -> [Float] {
+        guard !isPassThrough else { return chunk }
+        var out = [Float](repeating: 0, count: chunk.count)
+        for (n, x) in chunk.enumerated() {
+            let y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+            x2 = x1; x1 = x; y2 = y1; y1 = y
+            out[n] = y
+        }
+        return out
     }
 }

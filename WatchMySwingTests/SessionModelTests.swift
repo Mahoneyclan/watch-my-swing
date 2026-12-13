@@ -21,11 +21,65 @@ struct SessionModelTests {
         #expect(await camera.saved == [CaptureRequest(id: 1, start: 17, end: 21.5, impact: 20)])
         let swing = try #require(model.swings.first)
         #expect(swing.club == .midIron)
+        #expect(swing.url.lastPathComponent.contains("-midIron-back-heard-1-"))
         #expect(abs(try #require(swing.impactInClip) - 3.1) < 1e-9)
         #expect(model.replay == swing)
         #expect(model.status == .captured(number: 1))
         model.replayFinished()
         #expect(model.status == .listening)
+    }
+
+    @Test func keptSwingIsNamedWithItsClubCameraAndKept() async throws {
+        let camera = FakeCamera()
+        let model = SessionModel(club: .wedge, side: .front, camera: camera, folder: folder, thermalState: { .nominal })
+        await model.start()
+        await model.handle(.mediaReached(10))
+        await model.keepThat()
+
+        let swing = try #require(model.swings.first)
+        #expect(swing.url.lastPathComponent.contains("-wedge-front-kept-1-"))
+    }
+
+    /// Clips are kept across sessions so range recordings can be copied off later (decision 2026-12-13).
+    @Test func startingASessionKeepsEarlierClips() async throws {
+        let earlier = try folder.newFile(extension: "mov")
+        try Data([1]).write(to: earlier)
+        let model = SessionModel(club: .driver, camera: FakeCamera(), folder: folder, thermalState: { .nominal })
+        await model.start()
+        #expect(FileManager.default.fileExists(atPath: earlier.path()))
+    }
+
+    /// Seen on the owner's iPad (13 Dec 2026): video stopped arriving, and three Keep That taps saved the same
+    /// old few seconds with no sound. While paused, Keep That must save nothing.
+    @Test func keepThatSavesNothingWhileFilmingIsPaused() async {
+        let camera = FakeCamera()
+        let model = SessionModel(club: .driver, camera: camera, folder: folder, thermalState: { .nominal })
+        await model.start()
+        await model.handle(.mediaReached(10))
+        await model.handle(.interrupted)
+        #expect(!model.canKeep)
+        await model.keepThat()
+        #expect(await camera.saved.isEmpty)
+
+        await model.handle(.resumed)
+        await model.handle(.mediaReached(12))
+        await model.keepThat()
+        #expect(await camera.saved.count == 1)
+    }
+
+    /// The other device switched camera while a swing was being saved here: follow once it's saved.
+    @Test func followingTheOtherDevicesCameraWaitsUntilTheSwingIsSaved() async {
+        let camera = FakeCamera()
+        let model = SessionModel(club: .driver, camera: camera, folder: folder, thermalState: { .nominal })
+        await model.start()
+        await model.handle(.impact(20))
+        await model.follow(side: .front)
+        #expect(await camera.starts == [.back])
+
+        await model.handle(.mediaReached(21.6))
+        #expect(await camera.saved.count == 1)
+        #expect(await camera.starts == [.back, .front])
+        #expect(model.side == .front)
     }
 
     @Test func endingMidSwingSavesItWithoutReplay() async throws {
@@ -52,6 +106,33 @@ struct SessionModelTests {
         #expect(await camera.waitForFrameRate() == 120)
     }
 
+    @Test func switchingRestartsFilmingOnTheOtherCamera() async {
+        let camera = FakeCamera()
+        let model = SessionModel(club: .driver, side: .front, camera: camera, folder: folder, thermalState: { .nominal })
+        await model.start()
+        #expect(model.canSwitchCamera)
+        await model.switchCamera()
+
+        #expect(await camera.starts == [.front, .back])
+        #expect(await camera.stopped)
+        #expect(model.side == .back)
+        #expect(model.status == .listening)
+    }
+
+    @Test func noSwitchingWhileASwingIsBeingSaved() async {
+        let camera = FakeCamera()
+        let model = SessionModel(club: .driver, camera: camera, folder: folder, thermalState: { .nominal })
+        await model.start()
+        await model.handle(.impact(20))
+        await model.handle(.mediaReached(20.5))
+        #expect(!model.canSwitchCamera)
+        await model.switchCamera()
+        #expect(await camera.starts == [.back])
+
+        await model.handle(.mediaReached(21.6))   // The swing is saved; switching is allowed again.
+        #expect(model.canSwitchCamera)
+    }
+
     @Test func deniedCameraExplainsAndOffersSettings() async throws {
         let camera = FakeCamera(startError: .cameraDenied)
         let model = SessionModel(club: .driver, camera: camera, folder: folder, thermalState: { .nominal })
@@ -62,9 +143,10 @@ struct SessionModelTests {
 }
 
 /// Stands in for the camera: records what was asked of it and "saves" clips starting 0.1 s before the window.
-private actor FakeCamera: SwingCamera {
+actor FakeCamera: SwingCamera {
     private(set) var saved: [CaptureRequest] = []
     private(set) var stopped = false
+    private(set) var starts: [CameraSide] = []
     private var frameRates: [Double] = []
     private var frameRateWaiter: CheckedContinuation<Double, Never>?
     private let startError: CameraError?
@@ -75,8 +157,9 @@ private actor FakeCamera: SwingCamera {
 
     nonisolated var previewSession: AVCaptureSession? { nil }
 
-    func start(frameRate: Double) async throws -> AsyncStream<CameraEvent> {
+    func start(frameRate: Double, side: CameraSide) async throws -> AsyncStream<CameraEvent> {
         if let startError { throw startError }
+        starts.append(side)
         return AsyncStream { $0.finish() }
     }
 

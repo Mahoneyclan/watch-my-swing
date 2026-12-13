@@ -1,5 +1,6 @@
-// The app's working folders: imported videos, and the current session's swings. Each is emptied when it's
-// started afresh (new swings chosen, or a new session), so nothing builds up on the device.
+// The app's working folders: imported videos, and captured swings. Imports are emptied when new swings are
+// chosen. Session swings are kept across sessions for now, so range recordings can be copied off for tuning
+// (decision 2026-12-13); the slice 4 delete feature will clear them.
 import Foundation
 
 struct WorkingFolder: Sendable {
@@ -20,9 +21,10 @@ struct WorkingFolder: Sendable {
         }
     }
 
-    func newFile(extension fileExtension: String) throws -> URL {
+    /// `prefix` makes files readable once copied off the device; a UUID still keeps every name unique.
+    func newFile(prefix: String = "", extension fileExtension: String) throws -> URL {
         let folder = try url()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return folder.appending(path: UUID().uuidString).appendingPathExtension(fileExtension.isEmpty ? "mov" : fileExtension)
+        return folder.appending(path: prefix + UUID().uuidString).appendingPathExtension(fileExtension.isEmpty ? "mov" : fileExtension)
     }
 }

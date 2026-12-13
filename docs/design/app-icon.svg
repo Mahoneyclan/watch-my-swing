@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+  <linearGradient id="night" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17372a"/><stop offset="1" stop-color="#0a1a12"/></linearGradient>
+  <radialGradient id="ballShade" cx=".38" cy=".34" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".65" stop-color="#eef2ee"/><stop offset="1" stop-color="#c6d0c8"/></radialGradient>
+  <pattern id="dimples" width="46" height="40" patternUnits="userSpaceOnUse"><circle cx="11" cy="10" r="9" fill="#000" opacity=".09"/><circle cx="34" cy="30" r="9" fill="#000" opacity=".09"/></pattern>
+  <clipPath id="ballClip"><circle cx="512" cy="520" r="96"/></clipPath>
+</defs>
+<rect width="1024" height="1024" fill="url(#night)"/>
+<g fill="none" stroke-width="40" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M196 330V230H296M620 230H720V330M720 610V710H620M296 710H196V610" stroke="#5fd18a"/>
+  <path d="M304 414V314H404M728 314H828V414M828 694V794H728M404 794H304V694" stroke="#fff"/>
+</g>
+<circle cx="512" cy="520" r="96" fill="url(#ballShade)"/>
+<g clip-path="url(#ballClip)"><rect x="416" y="424" width="192" height="192" fill="url(#dimples)"/></g>
+<ellipse cx="478.4" cy="479.7" rx="21.1" ry="12.5" fill="#fff" opacity=".9" transform="rotate(-30 478.4 479.7)"/>
+</svg>

@@ -9,7 +9,10 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
     private let videoOutput = AVCaptureVideoDataOutput()
     private let audioOutput = AVCaptureAudioDataOutput()
     private var camera: AVCaptureDevice?
-    private var rotation: AVCaptureDevice.RotationCoordinator?
+    private var cameraInput: AVCaptureDeviceInput?
+    /// Created and read on the main thread: one made on `queue` kept its first reading and never followed the
+    /// device turning, so iPad clips were saved sideways or upside down.
+    @MainActor private var rotation: AVCaptureDevice.RotationCoordinator?
     private var encoder: VideoEncoder?
     private var frameRate = FrameRateRule.normal
     private var video = DashcamBuffer<CMSampleBuffer>(keepSeconds: 8)
@@ -20,22 +23,39 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
     private var events: AsyncStream<CameraEvent>.Continuation?
     private var lastReported = -Double.infinity
     private var reportedEncodeFailure = false
+    /// Bumped whenever the encoder is replaced or filming stops, so late frames from an old one are ignored.
+    private var encoderGeneration = 0
+    private var recentRebuilds: [UInt64] = []
+    /// Watches for compressed video stopping while the session looks alive (seen on the iPad, 13 Dec 2026).
+    private var watchdog: DispatchSourceTimer?
+    private var lastFrameArrival: UInt64 = 0
+    private var isStalled = false
+    private let framing = FramingReader()
+    private var lastFramingCheck: UInt64 = 0
+    /// The upright turn for the framing check, refreshed from the main thread twice a second.
+    private var framingAngle = 0.0
     private var observers: [NSObjectProtocol] = []
 
     var previewSession: AVCaptureSession? { session }
 
-    func start(frameRate requested: Double) async throws -> AsyncStream<CameraEvent> {
+    func start(frameRate requested: Double, side: CameraSide) async throws -> AsyncStream<CameraEvent> {
         guard await AVCaptureDevice.requestAccess(for: .video) else { throw CameraError.cameraDenied }
         guard await AVCaptureDevice.requestAccess(for: .audio) else { throw CameraError.microphoneDenied }
         let (stream, continuation) = AsyncStream<CameraEvent>.makeStream()
-        let actual: Double = try await onQueue {
+        let (actual, camera): (Double, CameraBox) = try await onQueue {
             self.events = continuation
-            try self.configure()
+            try self.configure(side)
             let actual = self.applyFrameRate(requested)
             self.session.startRunning()
-            return actual
+            return (actual, CameraBox(device: self.camera))
         }
-        await onQueue { self.watchForInterruptions() }
+        await MainActor.run {
+            self.rotation = camera.device.map { AVCaptureDevice.RotationCoordinator(device: $0, previewLayer: nil) }
+        }
+        await onQueue {
+            self.watchForInterruptions()
+            self.startWatchdog()
+        }
         continuation.yield(.started(frameRate: actual))
         return stream
     }
@@ -45,10 +65,10 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
     }
 
     func saveClip(_ request: CaptureRequest, to url: URL) async throws -> SavedClip {
-        let (frames, sounds, angle) = await onQueue {
+        let angle = await MainActor.run { self.rotation?.videoRotationAngleForHorizonLevelCapture ?? 0 }
+        let (frames, sounds) = await onQueue {
             (self.video.entries(from: request.start, to: request.end).map { SampleBox(sample: $0.item) },
-             self.audio.entries(from: request.start, to: request.end).map { SampleBox(sample: $0.item) },
-             self.rotation?.videoRotationAngleForHorizonLevelCapture ?? 0)
+             self.audio.entries(from: request.start, to: request.end).map { SampleBox(sample: $0.item) })
         }
         guard let first = frames.first else { throw CameraError.nothingFilmed }
         try await ClipWriter.write(video: frames.map(\.sample), audio: sounds.map(\.sample), to: url, rotationAngle: angle)
@@ -60,9 +80,15 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
         await onQueue {
             self.observers.forEach(NotificationCenter.default.removeObserver)
             self.observers = []
+            self.watchdog?.cancel()
+            self.watchdog = nil
             self.session.stopRunning()
             self.encoder?.finish()
             self.encoder = nil
+            self.encoderGeneration += 1
+            self.lastReported = -Double.infinity
+            self.reportedEncodeFailure = false
+            self.isStalled = false
             self.video.removeAll()
             self.audio.removeAll()
             self.detector = nil
@@ -73,34 +99,46 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
 
     // MARK: Set-up (on the queue)
 
-    private func configure() throws {
-        guard session.inputs.isEmpty else { return }
-        guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else {
+    private func configure(_ side: CameraSide) throws {
+        if camera?.position == side.position { return }
+        guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: side.position) else {
             throw CameraError.noCamera
         }
-        guard let microphone = AVCaptureDevice.default(for: .audio) else { throw CameraError.noMicrophone }
         session.beginConfiguration()
         defer { session.commitConfiguration() }
-        session.sessionPreset = .inputPriority
-        let cameraInput = try AVCaptureDeviceInput(device: camera)
-        let microphoneInput = try AVCaptureDeviceInput(device: microphone)
-        videoOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]
-        videoOutput.setSampleBufferDelegate(self, queue: queue)
-        audioOutput.setSampleBufferDelegate(self, queue: queue)
-        for input in [cameraInput, microphoneInput] {
-            guard session.canAddInput(input) else { throw CameraError.cannotConfigure }
-            session.addInput(input)
+        if session.inputs.isEmpty {
+            try addMicrophoneAndOutputs()
         }
-        for output in [videoOutput, audioOutput] as [AVCaptureOutput] {
-            guard session.canAddOutput(output) else { throw CameraError.cannotConfigure }
-            session.addOutput(output)
+        if let cameraInput { session.removeInput(cameraInput) }
+        let newInput = try AVCaptureDeviceInput(device: camera)
+        guard session.canAddInput(newInput) else { throw CameraError.cannotConfigure }
+        session.addInput(newInput)
+        cameraInput = newInput
+        // True left and right on both cameras (owner's choice): the front camera isn't mirrored.
+        if let connection = videoOutput.connection(with: .video), connection.isVideoMirroringSupported {
+            connection.automaticallyAdjustsVideoMirroring = false
+            connection.isVideoMirrored = false
         }
         guard let format = Self.fastestFullHDFormat(of: camera) else { throw CameraError.cannotConfigure }
         try camera.lockForConfiguration()
         camera.activeFormat = format
         camera.unlockForConfiguration()
         self.camera = camera
-        rotation = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: nil)
+    }
+
+    private func addMicrophoneAndOutputs() throws {
+        guard let microphone = AVCaptureDevice.default(for: .audio) else { throw CameraError.noMicrophone }
+        session.sessionPreset = .inputPriority
+        let microphoneInput = try AVCaptureDeviceInput(device: microphone)
+        guard session.canAddInput(microphoneInput) else { throw CameraError.cannotConfigure }
+        session.addInput(microphoneInput)
+        videoOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]
+        videoOutput.setSampleBufferDelegate(self, queue: queue)
+        audioOutput.setSampleBufferDelegate(self, queue: queue)
+        for output in [videoOutput, audioOutput] as [AVCaptureOutput] {
+            guard session.canAddOutput(output) else { throw CameraError.cannotConfigure }
+            session.addOutput(output)
+        }
     }
 
     /// Sets the nearest rate the camera allows at or below the one asked for, and returns it.
@@ -150,6 +188,40 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
         ]
     }
 
+    /// Twice a second: if no compressed video has arrived for 1.5 s, say filming is paused (so Keep That
+    /// can't save stale video) and try to get it going again.
+    private func startWatchdog() {
+        lastFrameArrival = DispatchTime.now().uptimeNanoseconds
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + 0.5, repeating: 0.5)
+        timer.setEventHandler { [weak self] in self?.checkVideoIsArriving() }
+        timer.resume()
+        watchdog = timer
+    }
+
+    private func checkVideoIsArriving() {
+        Task { @MainActor [weak self] in
+            guard let self, let angle = self.rotation?.videoRotationAngleForHorizonLevelCapture else { return }
+            self.queue.async { self.framingAngle = angle }
+        }
+        let silentFor = Double(DispatchTime.now().uptimeNanoseconds - lastFrameArrival) / 1e9
+        guard silentFor > 1.5, !isStalled else { return }
+        isStalled = true
+        events?.yield(.interrupted)
+        rebuildEncoder()
+        if !session.isRunning && !session.isInterrupted { session.startRunning() }
+    }
+
+    /// Throws the encoder away; the next frame makes a fresh one. Gives up only if it keeps failing.
+    private func rebuildEncoder() {
+        encoder?.finish()
+        encoder = nil
+        encoderGeneration += 1
+        let now = DispatchTime.now().uptimeNanoseconds
+        recentRebuilds = recentRebuilds.filter { now - $0 < 5_000_000_000 } + [now]
+        if recentRebuilds.count > 3 { reportEncodeFailure() }
+    }
+
     private func send(_ event: CameraEvent) {
         queue.async { self.events?.yield(event) }
     }
@@ -173,6 +245,12 @@ struct SampleBox: @unchecked Sendable {
     let sample: CMSampleBuffer
 }
 
+/// The camera handed to the main thread, only to set up the rotation coordinator.
+/// @unchecked: AVCaptureDevice is thread-safe for reading; nothing here changes it.
+private struct CameraBox: @unchecked Sendable {
+    let device: AVCaptureDevice?
+}
+
 // MARK: Frames and sound arriving (on the queue)
 
 extension CameraRecorder: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
@@ -182,6 +260,11 @@ extension CameraRecorder: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptur
 
     private func compress(_ sample: CMSampleBuffer) {
         guard let image = sample.imageBuffer else { return }
+        let now = DispatchTime.now().uptimeNanoseconds
+        if now - lastFramingCheck > 500_000_000 {
+            lastFramingCheck = now
+            framing.check(image, rotationAngle: framingAngle) { [weak self] advice in self?.send(.framing(advice)) }
+        }
         if encoder == nil {
             do {
                 encoder = try VideoEncoder(width: Int32(CVPixelBufferGetWidth(image)),
@@ -191,15 +274,28 @@ extension CameraRecorder: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptur
             }
         }
         guard let encoder else { return }
-        encoder.encode(image, time: sample.presentationTimeStamp, duration: sample.duration) { [weak self] compressed in
-            let box = compressed.map(SampleBox.init)
+        let generation = encoderGeneration
+        encoder.encode(image, time: sample.presentationTimeStamp, duration: sample.duration) { [weak self] result in
             guard let self else { return }
-            self.queue.async { self.keep(box?.sample) }
+            self.queue.async { self.handle(result, generation: generation) }
         }
     }
 
-    private func keep(_ compressed: CMSampleBuffer?) {
-        guard let compressed else { return reportEncodeFailure() }
+    private func handle(_ result: VideoEncoder.Result, generation: Int) {
+        guard generation == encoderGeneration else { return }
+        switch result {
+        case .compressed(let sample): keep(sample)
+        case .dropped: break
+        case .failed: rebuildEncoder()
+        }
+    }
+
+    private func keep(_ compressed: CMSampleBuffer) {
+        lastFrameArrival = DispatchTime.now().uptimeNanoseconds
+        if isStalled {
+            isStalled = false
+            events?.yield(.resumed)
+        }
         let time = compressed.presentationTimeStamp.seconds
         video.append(time: time, canStart: VideoEncoder.isKeyFrame(compressed), item: compressed)
         if time - lastReported >= 0.1 {

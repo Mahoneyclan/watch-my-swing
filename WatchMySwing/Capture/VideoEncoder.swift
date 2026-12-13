@@ -33,15 +33,23 @@ final class VideoEncoder: @unchecked Sendable {
         VTSessionSetProperty(session, key: kVTCompressionPropertyKey_ExpectedFrameRate, value: frameRate as CFNumber)
     }
 
-    /// Calls `done` with the compressed frame, or nil if this frame couldn't be compressed.
+    enum Result: @unchecked Sendable {
+        // @unchecked: a compressed frame is never changed after it's made.
+        case compressed(CMSampleBuffer)
+        /// The encoder skipped this frame to keep up; the next one is fine.
+        case dropped
+        /// The encoder has stopped working (it does after the app leaves the screen) and must be rebuilt.
+        case failed(OSStatus)
+    }
+
     func encode(_ image: CVImageBuffer, time: CMTime, duration: CMTime,
-                done: @escaping @Sendable (CMSampleBuffer?) -> Void) {
+                done: @escaping @Sendable (Result) -> Void) {
         let status = VTCompressionSessionEncodeFrame(session, imageBuffer: image, presentationTimeStamp: time,
                                                      duration: duration, frameProperties: nil, infoFlagsOut: nil) {
             status, _, sample in
-            done(status == noErr ? sample : nil)
+            if status != noErr { done(.failed(status)) } else if let sample { done(.compressed(sample)) } else { done(.dropped) }
         }
-        if status != noErr { done(nil) }
+        if status != noErr { done(.failed(status)) }
     }
 
     func finish() {

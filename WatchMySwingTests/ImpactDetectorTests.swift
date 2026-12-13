@@ -1,4 +1,5 @@
 // Tests for finding the impact crack in real recorded sound.
+import Foundation
 import Testing
 @testable import WatchMySwing
 
@@ -30,5 +31,38 @@ struct ImpactDetectorTests {
             found += detector.process(Array(sound.samples[start..<min(start + 512, sound.samples.count)]))
         }
         #expect(found.count == 1)
+    }
+
+    /// Seen on the owner's iPad (11 Dec 2026): a faint sound just after listening started was taken for a
+    /// swing, because there was no background yet to compare it with.
+    @Test func faintSoundRightAfterListeningStartsIsNotASwing() {
+        let rate = 48_000.0
+        var sound = (0..<Int(rate)).map { Float(($0 * 7919) % 200 - 100) / 100 * 0.0002 }   // Near-silent room.
+        for k in 0..<240 { sound[Int(0.15 * rate) + k] = (k % 2 == 0 ? 1 : -1) * 0.009 }      // Faint tick at 0.15 s.
+        var detector = ImpactDetector(sampleRate: rate)
+        #expect(detector.process(sound).isEmpty)
+    }
+
+    /// Recorded on the owner's iPad at an indoor range (13 Dec 2026): a wedge strike over loud low rumble.
+    /// Without the rumble filter it scored about 13 against the needed 30, so the iPad saved no swings.
+    @Test func hearsAStrikeOverIndoorRangeRumble() async throws {
+        let sound = try await TestData.sound("impact-wedge-range-ipad")
+        let impact = try #require(ImpactDetector.strongestImpact(in: sound))
+        #expect(abs(impact.time - 1.0) < 0.05)
+    }
+
+    /// The filter keeps its memory between chunks, so splitting the sound doesn't change what it hears.
+    @Test(arguments: [64, 441, 4096])
+    func rumbleFilterGivesTheSameAnswerInAnyChunkSize(chunkSize: Int) {
+        let rate = 48_000.0
+        let sound = (0..<4800).map { Float(sin(Double($0) * 0.37) + 0.5 * sin(Double($0) * 2.1)) }
+        var whole = HighPassFilter(cutoff: 2000, sampleRate: rate)
+        let expected = whole.process(sound)
+        var split = HighPassFilter(cutoff: 2000, sampleRate: rate)
+        var result: [Float] = []
+        for start in stride(from: 0, to: sound.count, by: chunkSize) {
+            result += split.process(Array(sound[start..<min(start + chunkSize, sound.count)]))
+        }
+        #expect(result == expected)
     }
 }

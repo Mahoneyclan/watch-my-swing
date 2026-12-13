@@ -27,8 +27,15 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<false/>
 	</dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_wms-pair._tcp</string>
+		<string>_wms-link._tcp</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>WatchMySwing films your swing so you can watch it back. The video stays on this device.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>WatchMySwing links your iPhone and iPad directly, so one can film while the other shows your swing. Nothing leaves your devices.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>WatchMySwing listens for the sound of the club hitting the ball, so it knows when to save your swing. Sound stays on this device.</string>
 	<key>UILaunchScreen</key>
