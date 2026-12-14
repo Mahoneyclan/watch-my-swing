@@ -27,12 +27,16 @@ final class PlaybackModel {
     private(set) var currentTime: Double
     private(set) var isPlaying = false
     private(set) var nudgeFrames = 0
+    /// How to frame the golfer in each view; nil shows the whole picture. Two angles only: they're framed
+    /// alike so the golfer is the same size in both.
+    private(set) var framings: [GolferFraming?]
     var speed: Speed = .quarter {
         didSet { if isPlaying { pause(); play() } }
     }
 
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var startTask: Task<Void, Never>?
+    @ObservationIgnored private var framingTask: Task<Void, Never>?
 
     init(swing: LoadedSwing) {
         self.swing = swing
@@ -45,8 +49,22 @@ final class PlaybackModel {
             player.automaticallyWaitsToMinimizeStalling = false
             return player
         }
+        framings = swing.clips.map { _ in nil }
         seekPlayers(to: currentTime)
         addTimeObserver()
+        if swing.clips.count == 2 { readFramings() }
+    }
+
+    /// Shows the videos straight away; the framing follows once body tracking has read each clip.
+    private func readFramings() {
+        let urls = swing.clips.map(\.url)
+        framingTask = Task { [weak self] in
+            var found: [GolferFraming?] = []
+            for url in urls { found.append(await GolferFraming.read(from: url)) }
+            // Frame both or neither: one zoomed and one not would show the golfer at different sizes.
+            guard !Task.isCancelled, found.allSatisfy({ $0 != nil }) else { return }
+            self?.framings = found
+        }
     }
 
     var canNudge: Bool { players.count == 2 }
@@ -109,6 +127,7 @@ final class PlaybackModel {
 
     /// Call when leaving the screen, so the time observer is removed while the players still exist.
     func tearDown() {
+        framingTask?.cancel()
         pause()
         if let timeObserver, let first = players.first { first.removeTimeObserver(timeObserver) }
         timeObserver = nil

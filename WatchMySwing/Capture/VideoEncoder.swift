@@ -1,5 +1,6 @@
 // Compresses camera frames as they arrive (HEVC, the iPhone's own slo-mo format), with a key frame at least
-// every second: those are the "1-second pieces" a clip can start from. Uses the hardware encoder.
+// every half second: the points a clip can start from, so a clip starts at most half a second earlier than
+// asked (owner, 13 Dec 2026). Uses the hardware encoder.
 import CoreMedia
 import VideoToolbox
 
@@ -9,6 +10,7 @@ final class VideoEncoder: @unchecked Sendable {
 
     /// About Apple's own size for 1080p slo-mo in HEVC; plenty for a swing.
     private static let bitRate = 30_000_000
+    static let keyFrameSeconds = 0.5
 
     init(width: Int32, height: Int32, frameRate: Double) throws {
         var created: VTCompressionSession?
@@ -23,7 +25,7 @@ final class VideoEncoder: @unchecked Sendable {
         VTSessionSetProperty(session, key: kVTCompressionPropertyKey_ProfileLevel, value: kVTProfileLevel_HEVC_Main_AutoLevel)
         // Frames come out in the order they went in, so the dashcam buffer stays in time order.
         VTSessionSetProperty(session, key: kVTCompressionPropertyKey_AllowFrameReordering, value: kCFBooleanFalse)
-        VTSessionSetProperty(session, key: kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, value: 1 as CFNumber)
+        VTSessionSetProperty(session, key: kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, value: Self.keyFrameSeconds as CFNumber)
         VTSessionSetProperty(session, key: kVTCompressionPropertyKey_AverageBitRate, value: Self.bitRate as CFNumber)
         setFrameRate(frameRate)
         VTCompressionSessionPrepareToEncodeFrames(session)

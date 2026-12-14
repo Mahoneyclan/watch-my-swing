@@ -8,9 +8,12 @@ import Testing
 struct SessionModelTests {
     private let folder = WorkingFolder(name: "SessionModelTests")
 
-    @Test func heardSwingIsSavedAndReplayedWithItsClub() async throws {
+    /// The replay is the owner's setting, off unless turned on (14 Dec 2026).
+    @Test(arguments: [false, true])
+    func heardSwingIsSavedWithItsClubAndReplayedOnlyIfAsked(replaysSwings: Bool) async throws {
         let camera = FakeCamera()
         let model = SessionModel(club: .midIron, camera: camera, folder: folder, thermalState: { .nominal })
+        model.replaysSwings = replaysSwings
         await model.start()
         await model.handle(.impact(20))
         #expect(model.status == .heard)
@@ -23,10 +26,13 @@ struct SessionModelTests {
         #expect(swing.club == .midIron)
         #expect(swing.url.lastPathComponent.contains("-midIron-back-heard-1-"))
         #expect(abs(try #require(swing.impactInClip) - 3.1) < 1e-9)
-        #expect(model.replay == swing)
+        #expect(model.replay == (replaysSwings ? swing : nil))
         #expect(model.status == .captured(number: 1))
-        model.replayFinished()
-        #expect(model.status == .listening)
+        #expect(model.canKeep && model.canSwitchCamera)
+        if replaysSwings {
+            model.replayFinished()
+            #expect(model.status == .listening)
+        }
     }
 
     @Test func keptSwingIsNamedWithItsClubCameraAndKept() async throws {

@@ -43,6 +43,17 @@ struct ImpactDetectorTests {
         #expect(detector.process(sound).isEmpty)
     }
 
+    /// Seen on both devices at home (14 Dec 2026): in a very quiet room (about -64 dBFS) small knocks at
+    /// -20 to -32 dBFS were 60–80 times the background and saved as swings. Every real strike measured so far
+    /// peaked at -4 to -8 dBFS, so a sound this quiet is never a strike, however silent the room.
+    @Test func quietKnockInASilentRoomIsNotASwing() {
+        let rate = 48_000.0
+        var sound = (0..<Int(2 * rate)).map { Float(($0 * 7919) % 200 - 100) / 100 * 0.0006 }   // Silent room.
+        for k in 0..<240 { sound[Int(1.5 * rate) + k] = (k % 2 == 0 ? 1 : -1) * 0.1 }           // -20 dBFS knock.
+        var detector = ImpactDetector(sampleRate: rate)
+        #expect(detector.process(sound).isEmpty)
+    }
+
     /// Recorded on the owner's iPad at an indoor range (13 Dec 2026): a wedge strike over loud low rumble.
     /// Without the rumble filter it scored about 13 against the needed 30, so the iPad saved no swings.
     @Test func hearsAStrikeOverIndoorRangeRumble() async throws {

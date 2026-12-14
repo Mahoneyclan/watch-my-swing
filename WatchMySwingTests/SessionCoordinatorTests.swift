@@ -6,9 +6,6 @@ import Testing
 
 @MainActor
 struct SessionCoordinatorTests {
-    // Each device has its own folder, as on two real devices.
-    private let iPadFolder = WorkingFolder(name: "SessionCoordinatorTests-iPad")
-    private let iPhoneFolder = WorkingFolder(name: "SessionCoordinatorTests-iPhone")
 
     private struct Pair {
         let iPad: SessionCoordinator
@@ -17,7 +14,11 @@ struct SessionCoordinatorTests {
         let iPhoneLink: FakeLink
     }
 
-    private func linkedPair() -> Pair {
+    /// Each device has its own folder, as on two real devices. `folders` keeps a test that deletes files
+    /// apart from the others, which run at the same time.
+    private func linkedPair(folders: String = "SessionCoordinatorTests") -> Pair {
+        let iPadFolder = WorkingFolder(name: folders + "-iPad")
+        let iPhoneFolder = WorkingFolder(name: folders + "-iPhone")
         let (iPadLink, iPhoneLink) = (FakeLink(), FakeLink())
         let device = PairedDevice(pairID: "p", peerName: "other", key: Data(count: 32))
         // The two clocks are 100 s apart, as two devices' clocks would be.
@@ -226,5 +227,31 @@ struct SessionCoordinatorTests {
         #expect(try Data(contentsOf: iPhoneClipOnIPad.url) == Data(contentsOf: onIPhone.url))
         #expect(iPhoneClipOnIPad.momentInClip == onIPhone.momentInClip)
         #expect(onIPhone.otherAngle?.momentInClip == onIPad.momentInClip)
+    }
+
+    @Test func deletingAllSwingsClearsThemFromThisDeviceOnly() async throws {
+        let pair = linkedPair(folders: "SessionCoordinatorTests-delete")
+        pair.iPad.startHere(club: .driver, side: .back)
+        pump(pair)
+        let iPad = try #require(pair.iPad.session)
+        let iPhone = try #require(pair.iPhone.session)
+        await iPad.start()
+        await iPhone.start()
+        await iPad.handle(.impact(1_005))
+        pump(pair)
+        await iPad.handle(.mediaReached(1_010))
+        await iPhone.handle(.mediaReached(1_110))
+        await settle { iPad.swings.count == 1 && iPhone.swings.count == 1 }
+
+        // Not while filming: the session would lose clips it's still saving.
+        try await pair.iPad.deleteAllSwings()
+        #expect(try await pair.iPad.storageUsed() > 0)
+
+        await iPad.end()
+        pair.iPad.endHere()
+        try await pair.iPad.deleteAllSwings()
+        #expect(try await pair.iPad.storageUsed() == 0)
+        #expect(pair.iPad.session == nil)
+        #expect(try await pair.iPhone.storageUsed() > 0)
     }
 }

@@ -9,6 +9,7 @@ struct SessionView: View {
 
     @AppStorage(ClubGroup.storageKey) private var savedClub = ClubGroup.driver
     @AppStorage(CameraSide.storageKey) private var savedSide = CameraSide.back
+    @AppStorage(SessionModel.replaysSwingsKey) private var replaysSwings = false
     @State private var review: PlaybackModel?
     @State private var reviewFailure: String?
     @Environment(\.openURL) private var openURL
@@ -34,7 +35,10 @@ struct SessionView: View {
             }
             .padding(.vertical)
         }
-        .task { await model.start() }
+        .task {
+            model.replaysSwings = replaysSwings
+            await model.start()
+        }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .onChange(of: model.club) { _, club in savedClub = club }

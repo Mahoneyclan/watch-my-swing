@@ -77,6 +77,12 @@ actor ClipExchange {
 
     var waitingToSend: Int { outbox.count }
 
+    /// The swings were deleted: stop sending them and drop half-received ones.
+    func forgetAll() {
+        outbox.removeAll()
+        inbox.removeAll()
+    }
+
     // MARK: Messages from the other device
 
     func receive(_ message: LinkMessage) -> ClipExchangeResult {

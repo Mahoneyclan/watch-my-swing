@@ -14,6 +14,15 @@ struct WorkingFolder: Sendable {
             .appending(path: name, directoryHint: .isDirectory)
     }
 
+    /// Bytes used by the files in the folder; 0 when it doesn't exist yet (nothing saved).
+    func bytesUsed() throws -> Int64 {
+        let folder = try url()
+        guard FileManager.default.fileExists(atPath: folder.path()) else { return 0 }
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])
+        // Only files have a size; anything else (a folder) counts as nothing.
+        return try files.reduce(0) { $0 + Int64(try $1.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) }
+    }
+
     func clear() throws {
         let folder = try url()
         if FileManager.default.fileExists(atPath: folder.path()) {

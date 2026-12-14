@@ -32,7 +32,7 @@ struct PlaybackView: View {
         let layout = sizeClass == .regular ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 6))
         return layout {
             ForEach(model.players.indices, id: \.self) { index in
-                PlayerLayerView(player: model.players[index])
+                PlayerLayerView(player: model.players[index], framing: model.framings[index])
                     .background(.black)
                     .clipShape(.rect(cornerRadius: 8))
                     .overlay(alignment: .topLeading) {

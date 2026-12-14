@@ -18,6 +18,10 @@ struct ImpactDetector {
         /// How much louder the crack's peak must be than the second before it.
         /// The owner's driver on grass measured about 150; voices and footsteps under 10.
         var minPeakToBackground: Float = 30
+        /// How loud the crack's peak must be on its own (after the rumble filter), 0 to 1. A ratio alone fails in
+        /// a silent room, where a small knock is 60+ times the background (14 Dec 2026). Real strikes measured
+        /// -4 to -8 dBFS; the knocks -20 to -32. 0.22 is about -13 dBFS, between the two.
+        var minPeak: Float = 0.22
         /// After a crack, ignore this long so one impact isn't counted twice.
         var quietAfterSeconds: Double = 0.3
         /// Sound below this pitch is removed before listening; the crack is mostly above it, room rumble below.
@@ -120,7 +124,7 @@ struct ImpactDetector {
             peakIndex = k
         }
         let strength = peak / max(backgroundLevel, 1e-6)
-        guard strength >= settings.minPeakToBackground else { return nil }
+        guard strength >= settings.minPeakToBackground, peak >= settings.minPeak else { return nil }
 
         var onset = max((i - 1) * windowSize, samplesStart)
         while onset < peakIndex && abs(sample(onset)) < peak * 0.5 { onset += 1 }

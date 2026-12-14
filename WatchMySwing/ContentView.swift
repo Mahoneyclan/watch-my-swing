@@ -19,7 +19,7 @@ struct ContentView: View {
                 }
             } else {
                 HomeView(link: coordinator.link, lastSession: coordinator.session?.swings ?? [],
-                         onStartSession: startSession) { swing in
+                         onStartSession: startSession, swingStorage: coordinator) { swing in
                     playback = PlaybackModel(swing: swing)
                 }
                 .navigationTitle("WatchMySwing")

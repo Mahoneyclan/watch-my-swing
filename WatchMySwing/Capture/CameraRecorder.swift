@@ -1,6 +1,7 @@
 // The real camera and microphone: films at up to 240 frames a second, compresses frames as they arrive and
 // keeps the last 8 seconds, and listens for the crack of impact. Sound and picture share the camera's clock.
 import AVFoundation
+import UIKit
 
 final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
     // @unchecked: everything that changes after init is only touched on `queue`.
@@ -10,9 +11,10 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
     private let audioOutput = AVCaptureAudioDataOutput()
     private var camera: AVCaptureDevice?
     private var cameraInput: AVCaptureDeviceInput?
-    /// Created and read on the main thread: one made on `queue` kept its first reading and never followed the
-    /// device turning, so iPad clips were saved sideways or upside down.
-    @MainActor private var rotation: AVCaptureDevice.RotationCoordinator?
+    /// Which way up the device is held, for saving clips that play upright.
+    private let tilt = TiltReader()
+    /// The filming camera's own extra turn (see UprightAngle.cameraOffset).
+    private var cameraOffset = 0.0
     private var encoder: VideoEncoder?
     private var frameRate = FrameRateRule.normal
     private var video = DashcamBuffer<CMSampleBuffer>(keepSeconds: 8)
@@ -32,7 +34,7 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
     private var isStalled = false
     private let framing = FramingReader()
     private var lastFramingCheck: UInt64 = 0
-    /// The upright turn for the framing check, refreshed from the main thread twice a second.
+    /// The upright turn for the framing check, refreshed twice a second.
     private var framingAngle = 0.0
     private var observers: [NSObjectProtocol] = []
 
@@ -42,15 +44,14 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
         guard await AVCaptureDevice.requestAccess(for: .video) else { throw CameraError.cameraDenied }
         guard await AVCaptureDevice.requestAccess(for: .audio) else { throw CameraError.microphoneDenied }
         let (stream, continuation) = AsyncStream<CameraEvent>.makeStream()
-        let (actual, camera): (Double, CameraBox) = try await onQueue {
+        let isPad = await MainActor.run { UIDevice.current.userInterfaceIdiom == .pad }
+        let actual: Double = try await onQueue {
             self.events = continuation
+            self.cameraOffset = UprightAngle.cameraOffset(isPad: isPad, isFront: side == .front)
             try self.configure(side)
             let actual = self.applyFrameRate(requested)
             self.session.startRunning()
-            return (actual, CameraBox(device: self.camera))
-        }
-        await MainActor.run {
-            self.rotation = camera.device.map { AVCaptureDevice.RotationCoordinator(device: $0, previewLayer: nil) }
+            return actual
         }
         await onQueue {
             self.watchForInterruptions()
@@ -65,10 +66,10 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
     }
 
     func saveClip(_ request: CaptureRequest, to url: URL) async throws -> SavedClip {
-        let angle = await MainActor.run { self.rotation?.videoRotationAngleForHorizonLevelCapture ?? 0 }
-        let (frames, sounds) = await onQueue {
+        let (frames, sounds, angle) = await onQueue {
             (self.video.entries(from: request.start, to: request.end).map { SampleBox(sample: $0.item) },
-             self.audio.entries(from: request.start, to: request.end).map { SampleBox(sample: $0.item) })
+             self.audio.entries(from: request.start, to: request.end).map { SampleBox(sample: $0.item) },
+             self.tilt.clipAngle(cameraOffset: self.cameraOffset))
         }
         guard let first = frames.first else { throw CameraError.nothingFilmed }
         try await ClipWriter.write(video: frames.map(\.sample), audio: sounds.map(\.sample), to: url, rotationAngle: angle)
@@ -200,10 +201,7 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
     }
 
     private func checkVideoIsArriving() {
-        Task { @MainActor [weak self] in
-            guard let self, let angle = self.rotation?.videoRotationAngleForHorizonLevelCapture else { return }
-            self.queue.async { self.framingAngle = angle }
-        }
+        framingAngle = tilt.clipAngle(cameraOffset: cameraOffset)
         let silentFor = Double(DispatchTime.now().uptimeNanoseconds - lastFrameArrival) / 1e9
         guard silentFor > 1.5, !isStalled else { return }
         isStalled = true
@@ -243,12 +241,6 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
 /// @unchecked: compressed frames and copied sound are never changed after they're made.
 struct SampleBox: @unchecked Sendable {
     let sample: CMSampleBuffer
-}
-
-/// The camera handed to the main thread, only to set up the rotation coordinator.
-/// @unchecked: AVCaptureDevice is thread-safe for reading; nothing here changes it.
-private struct CameraBox: @unchecked Sendable {
-    let device: AVCaptureDevice?
 }
 
 // MARK: Frames and sound arriving (on the queue)

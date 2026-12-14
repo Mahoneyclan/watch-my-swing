@@ -48,6 +48,23 @@ final class SessionCoordinator {
         isFilming = false
     }
 
+    /// Deletes every swing saved on this device (the other device keeps its own). Not while filming.
+    func deleteAllSwings() async throws {
+        guard !isFilming else { return }
+        await link.forgetClips()
+        try await Self.clear(folder)
+        session = nil
+    }
+
+    /// Bytes the saved swings use on this device.
+    func storageUsed() async throws -> Int64 {
+        try await Self.bytesUsed(folder)
+    }
+
+    // File work, kept off the main thread.
+    @concurrent private static func clear(_ folder: WorkingFolder) async throws { try folder.clear() }
+    @concurrent private static func bytesUsed(_ folder: WorkingFolder) async throws -> Int64 { try folder.bytesUsed() }
+
     /// Shown on the filming screen, so it's clear whether the other device is following.
     var linkNote: String? {
         guard let paired = link.paired else { return nil }

@@ -8,10 +8,15 @@ protocol BodyPoseSource: Sendable {
 }
 
 struct VisionBodyPoseReader: BodyPoseSource {
-    @concurrent
     func poses(in url: URL, every interval: Double) async throws -> [PoseSample] {
+        try await poses(in: url, every: interval, until: nil)
+    }
+
+    /// `until`: stop this many seconds into the clip (nil: the whole clip).
+    @concurrent
+    func poses(in url: URL, every interval: Double, until limit: Double?) async throws -> [PoseSample] {
         let asset = AVURLAsset(url: url)
-        let duration = try await asset.load(.duration).seconds
+        let duration = min(try await asset.load(.duration).seconds, limit ?? .infinity)
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: 720, height: 720)

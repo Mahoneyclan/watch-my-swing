@@ -1,5 +1,5 @@
 // Runs one capture session: starts the camera, saves each swing the microphone hears (or the golfer keeps),
-// shows a replay, and drops to 120 fps when the device gets hot.
+// can show a replay, and drops to 120 fps when the device gets hot.
 import Foundation
 import Observation
 
@@ -55,6 +55,9 @@ final class SessionModel {
     private(set) var status = Status.starting
     private(set) var swings: [CapturedSwing] = []
     private(set) var replay: CapturedSwing?
+    /// Whether each saved swing plays straight away. The owner's setting, off unless turned on (14 Dec 2026).
+    var replaysSwings = false
+    static let replaysSwingsKey = "replaysSwings"
     private(set) var frameRate: Double?
     private(set) var failure: Failure?
     private(set) var side: CameraSide
@@ -255,10 +258,14 @@ final class SessionModel {
             unmatched.removeAll { attach($0.angle, at: $0.moment) }
             guard showReplay, status != .interrupted else { return }
             status = .captured(number: swing.number)
-            replay = swing
+            if replaysSwings { replay = swing }
         } catch {
-            failure = Failure(message: "That swing couldn't be saved. The session is still filming.",
-                              details: String(describing: error))
+            let message = if case CameraError.storageFull = error {
+                "This device is out of storage space, so that swing couldn't be saved. Free up some space in Settings, then carry on."
+            } else {
+                "That swing couldn't be saved. The session is still filming."
+            }
+            failure = Failure(message: message, details: String(describing: error))
         }
     }
 

@@ -24,7 +24,7 @@ enum ClipWriter {
             writer.add(audioInput)
             feeders.append(Feeder(input: audioInput, samples: audio))
         }
-        guard writer.startWriting() else { throw CameraError.writeFailed(String(describing: writer.error)) }
+        guard writer.startWriting() else { throw failure(writer.error, removing: url) }
         writer.startSession(atSourceTime: first.presentationTimeStamp)
         // Both inputs are fed at once: the writer interleaves sound and picture and waits for both.
         await withTaskGroup(of: Void.self) { group in
@@ -33,7 +33,31 @@ enum ClipWriter {
         let duration = last.duration.isValid ? last.duration : .zero
         writer.endSession(atSourceTime: last.presentationTimeStamp + duration)
         await writer.finishWriting()
-        guard writer.status == .completed else { throw CameraError.writeFailed(String(describing: writer.error)) }
+        guard writer.status == .completed else { throw failure(writer.error, removing: url) }
+    }
+
+    /// A failed save leaves a part-written file that can't be played: remove it so it doesn't use up storage
+    /// (the iPad ran out of space and each failed save left up to 14 MB behind, 13 Dec 2026).
+    private static func failure(_ error: Error?, removing url: URL) -> CameraError {
+        try? FileManager.default.removeItem(at: url)   // Best effort: the save has already failed.
+        return cameraError(for: error)
+    }
+
+    static func cameraError(for error: Error?) -> CameraError {
+        let detail = String(describing: error)
+        return isOutOfStorage(error) ? .storageFull(detail) : .writeFailed(detail)
+    }
+
+    /// True if the error, or the one underneath it, says the device has no storage space left.
+    private static func isOutOfStorage(_ error: Error?) -> Bool {
+        guard let error = error as NSError? else { return false }
+        switch (error.domain, error.code) {
+        case (AVFoundationErrorDomain, AVError.Code.diskFull.rawValue), (NSPOSIXErrorDomain, Int(ENOSPC)),
+             (NSCocoaErrorDomain, NSFileWriteOutOfSpaceError):
+            return true
+        default:
+            return isOutOfStorage(error.userInfo[NSUnderlyingErrorKey] as? Error)
+        }
     }
 
     /// Turns the picture upright when played, the same way the Camera app marks portrait videos.

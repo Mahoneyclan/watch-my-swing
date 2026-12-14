@@ -123,6 +123,11 @@ final class LinkModel {
         }
     }
 
+    /// Called after this device's swings are deleted, so none of them are still being sent.
+    func forgetClips() async {
+        await clips.forgetAll()
+    }
+
     func forget() {
         stopRunning()
         do {

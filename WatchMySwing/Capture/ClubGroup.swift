@@ -8,6 +8,8 @@ enum ClubGroup: String, CaseIterable, Identifiable, Sendable, Codable {
     case midIron
     case shortIron
     case wedge
+    /// Temporary, for testing the sound trigger with claps only (owner, 14 Dec 2026). Remove after testing.
+    case testClap
 
     var id: String { rawValue }
 
@@ -19,6 +21,7 @@ enum ClubGroup: String, CaseIterable, Identifiable, Sendable, Codable {
         case .midIron: "Mid iron"
         case .shortIron: "Short iron"
         case .wedge: "Wedge"
+        case .testClap: "TEST CLAP"
         }
     }
 

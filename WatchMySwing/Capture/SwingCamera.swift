@@ -44,6 +44,8 @@ enum CameraError: Error, Equatable {
     case cannotConfigure
     case nothingFilmed
     case writeFailed(String)
+    /// The device has no storage space left for the clip.
+    case storageFull(String)
 }
 
 protocol SwingCamera: AnyObject, Sendable {
