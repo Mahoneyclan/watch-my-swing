@@ -10,6 +10,9 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
     private let videoOutput = AVCaptureVideoDataOutput()
     private let audioOutput = AVCaptureAudioDataOutput()
     private var camera: AVCaptureDevice?
+    private var lenses: CameraLens.Lenses?
+    private var zoom = CameraZoom.fixed
+    private var onUltraWide = false
     private var cameraInput: AVCaptureDeviceInput?
     /// Which way up the device is held, for saving clips that play upright.
     private let tilt = TiltReader()
@@ -62,12 +65,21 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
         await onQueue { self.applyFrameRate(requested) }
     }
 
+    func zoomRange() async -> ClosedRange<Double> { await onQueue { self.zoom.range } }
+
+    func setZoom(_ zoom: Double) async -> Double {
+        await onQueue { self.applyZoom(zoom) }
+    }
+
     func saveClip(_ request: CaptureRequest, to url: URL) async throws -> SavedClip {
         let (frames, sounds, angle, facts) = await onQueue {
             (self.video.entries(from: request.start, to: request.end).map { SampleBox(sample: $0.item) },
              self.audio.entries(from: request.start, to: request.end).map { SampleBox(sample: $0.item) },
              self.tilt.clipAngle(mount: self.cameraMount),
-             CameraFacts(cameraLens: self.camera?.deviceType.rawValue, zoomFactor: self.camera.map { Double($0.videoZoomFactor) },
+             CameraFacts(cameraLens: self.camera?.deviceType.rawValue,
+                         zoomFactor: self.camera.map {
+                             self.zoom.zoom(forDeviceFactor: Double($0.videoZoomFactor), onUltraWide: self.onUltraWide)
+                         },
                          gravity: self.tilt.gravity))
         }
         guard let first = frames.first else { throw CameraError.nothingFilmed }
@@ -101,29 +113,44 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
 
     private func configure(_ side: CameraSide) throws {
         if camera?.position == side.position { return }
-        guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: side.position) else {
-            throw CameraError.noCamera
-        }
+        guard let lenses = CameraLens.lenses(for: side) else { throw CameraError.noCamera }
+        self.lenses = lenses
+        zoom = CameraZoom(hasUltraWide: lenses.ultraWide != nil,
+                          mainMaxFactor: Double(lenses.main.device.maxAvailableVideoZoomFactor))
+        try use(lenses.main)
+    }
+
+    private func use(_ lens: CameraLens.Lens) throws {
         session.beginConfiguration()
         defer { session.commitConfiguration() }
         if session.inputs.isEmpty {
             try addMicrophoneAndOutputs()
         }
-        if let cameraInput { session.removeInput(cameraInput) }
-        let newInput = try AVCaptureDeviceInput(device: camera)
-        guard session.canAddInput(newInput) else { throw CameraError.cannotConfigure }
-        session.addInput(newInput)
-        cameraInput = newInput
-        // True left and right on both cameras (owner's choice): the front camera isn't mirrored.
-        if let connection = videoOutput.connection(with: .video), connection.isVideoMirroringSupported {
-            connection.automaticallyAdjustsVideoMirroring = false
-            connection.isVideoMirrored = false
+        cameraInput = try CameraLens.swap(to: lens, in: session, replacing: cameraInput, output: videoOutput)
+        camera = lens.device
+        onUltraWide = lens.device.deviceType == .builtInUltraWideCamera
+    }
+
+    /// Below 1× swaps to the ultra-wide lens, 1× and up back to the main one; returns the zoom now in use.
+    private func applyZoom(_ wanted: Double) -> Double {
+        guard let lenses else { return 1 }
+        if zoom.usesUltraWide(wanted) != onUltraWide, let lens = onUltraWide ? lenses.main : lenses.ultraWide {
+            do {
+                try use(lens)
+                _ = applyFrameRate(frameRate)
+            } catch {
+                // The lens couldn't be swapped (camera busy): stay on this one, as far as it goes.
+            }
         }
-        guard let format = Self.fastestFullHDFormat(of: camera) else { throw CameraError.cannotConfigure }
-        try camera.lockForConfiguration()
-        camera.activeFormat = format
-        camera.unlockForConfiguration()
-        self.camera = camera
+        guard let camera else { return 1 }
+        do {
+            try camera.lockForConfiguration()
+            camera.videoZoomFactor = CGFloat(zoom.deviceFactor(for: wanted, onUltraWide: onUltraWide))
+            camera.unlockForConfiguration()
+        } catch {
+            // Another app has the camera: the zoom stays as it was, and the label shows that.
+        }
+        return zoom.zoom(forDeviceFactor: Double(camera.videoZoomFactor), onUltraWide: onUltraWide)
     }
 
     private func addMicrophoneAndOutputs() throws {
@@ -144,7 +171,7 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
     /// Sets the nearest rate the camera allows at or below the one asked for, and returns it.
     private func applyFrameRate(_ requested: Double) -> Double {
         guard let camera else { return requested }
-        let maximum = Self.maxFrameRate(of: camera.activeFormat)
+        let maximum = CameraLens.maxFrameRate(of: camera.activeFormat)
         let rate = min(requested, maximum)
         do {
             try camera.lockForConfiguration()
@@ -158,19 +185,6 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
         frameRate = rate
         encoder?.setFrameRate(rate)
         return rate
-    }
-
-    private static func fastestFullHDFormat(of camera: AVCaptureDevice) -> AVCaptureDevice.Format? {
-        camera.formats
-            .filter {
-                let size = CMVideoFormatDescriptionGetDimensions($0.formatDescription)
-                return size.width == 1920 && size.height == 1080
-            }
-            .max { maxFrameRate(of: $0) < maxFrameRate(of: $1) }
-    }
-
-    private static func maxFrameRate(of format: AVCaptureDevice.Format) -> Double {
-        format.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0
     }
 
     private func watchForInterruptions() {

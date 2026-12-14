@@ -88,6 +88,31 @@ struct SessionModelTests {
         return model
     }
 
+    /// Each camera keeps its own zoom, between switches and sessions, within what it can do.
+    @Test func zoomIsRememberedForEachCamera() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "SessionModelTests-zoom"))
+        defaults.removePersistentDomain(forName: "SessionModelTests-zoom")
+        let camera = FakeCamera()
+        let model = SessionModel(club: .driver, camera: camera, folder: folder, defaults: defaults,
+                                 thermalState: { .nominal })
+        await model.start()
+        #expect(model.zoom == 1)                       // Nothing remembered yet: the main camera.
+
+        await model.setZoom(0.2)
+        #expect(model.zoom == 0.5)                     // No wider than the ultra-wide.
+        await model.switchCamera()
+        #expect(model.zoomRange == 1...3 && model.zoom == 1)
+        await model.setZoom(2)
+        await model.switchCamera()
+        #expect(model.zoom == 0.5)
+        #expect(await camera.zoom == 0.5)
+
+        let next = SessionModel(club: .driver, camera: FakeCamera(), folder: folder, defaults: defaults,
+                                thermalState: { .nominal })
+        await next.start()
+        #expect(next.zoom == 0.5)
+    }
+
     /// What analysis will need later is saved with each swing: the view, handedness, and how impact was found.
     @Test func eachSwingRecordsHowItWasFilmed() async throws {
         let model = SessionModel(club: .driver, camera: FakeCamera(), folder: folder, thermalState: { .nominal })
@@ -230,6 +255,7 @@ actor FakeCamera: SwingCamera {
     private(set) var saved: [CaptureRequest] = []
     private(set) var stopped = false
     private(set) var starts: [CameraSide] = []
+    private(set) var zoom = 1.0
     private var frameRates: [Double] = []
     private var frameRateWaiter: CheckedContinuation<Double, Never>?
     private let startError: CameraError?
@@ -244,6 +270,15 @@ actor FakeCamera: SwingCamera {
         if let startError { throw startError }
         starts.append(side)
         return AsyncStream { $0.finish() }
+    }
+
+    /// Like an iPhone: the back camera zooms out to 0.5×, the front one only in.
+    func zoomRange() async -> ClosedRange<Double> { starts.last == .front ? 1...3 : 0.5...3 }
+
+    func setZoom(_ zoom: Double) async -> Double {
+        let range = await zoomRange()
+        self.zoom = min(max(zoom, range.lowerBound), range.upperBound)
+        return self.zoom
     }
 
     func setFrameRate(_ frameRate: Double) async -> Double {

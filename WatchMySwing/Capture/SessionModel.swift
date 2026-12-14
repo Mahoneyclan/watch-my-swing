@@ -61,6 +61,13 @@ final class SessionModel {
     /// A camera the other device asked for, waiting until switching is safe.
     @ObservationIgnored private var wantedSide: CameraSide?
 
+    /// The camera's zoom as in the Camera app (0.5 = ultra-wide, 1 = main camera), and how far it can go.
+    private(set) var zoom = 1.0
+    private(set) var zoomRange: ClosedRange<Double> = 1...1
+    @ObservationIgnored private var isApplyingZoom = false
+    /// Remembers each camera's zoom between sessions.
+    @ObservationIgnored private let defaults: UserDefaults
+
     let camera: any SwingCamera
     @ObservationIgnored private let folder: WorkingFolder
     @ObservationIgnored private let thermalState: @MainActor () -> ProcessInfo.ThermalState
@@ -77,10 +84,11 @@ final class SessionModel {
     @ObservationIgnored private var eventTask: Task<Void, Never>?
 
     init(club: ClubGroup, side: CameraSide = .back, camera: any SwingCamera, folder: WorkingFolder = .session,
-         speaker: any Speaker = SystemSpeaker(),
+         speaker: any Speaker = SystemSpeaker(), defaults: UserDefaults = .standard,
          thermalState: @escaping @MainActor () -> ProcessInfo.ThermalState = { ProcessInfo.processInfo.thermalState }) {
         self.club = club
         self.speaker = speaker
+        self.defaults = defaults
         self.side = side
         self.camera = camera
         self.folder = folder
@@ -141,9 +149,33 @@ final class SessionModel {
         await switchCamera()
     }
 
+    /// Stored settings keys: never rename.
+    static func zoomKey(for side: CameraSide) -> String { "zoom." + side.rawValue }
+
+    /// Sets the zoom now for the label, and the camera as fast as it keeps up (a pinch sends many).
+    /// Crossing 1× swaps lens, which restarts the picture briefly, so only between swings.
+    func setZoom(_ wanted: Double) async {
+        let target = min(max(wanted, zoomRange.lowerBound), zoomRange.upperBound)
+        guard canSwitchCamera || (target < 1) == (zoom < 1) else { return }
+        zoom = target
+        defaults.set(zoom, forKey: Self.zoomKey(for: side))
+        guard !isApplyingZoom else { return }
+        isApplyingZoom = true
+        defer { isApplyingZoom = false }
+        var applied: Double
+        repeat {
+            let target = zoom
+            applied = await camera.setZoom(target)
+            if target == zoom { zoom = applied }
+        } while applied != zoom
+    }
+
     private func startCamera() async throws {
         let events = try await camera.start(frameRate: targetFrameRate, side: side)
         status = .listening
+        zoomRange = await camera.zoomRange()
+        zoom = 1
+        await setZoom(defaults.object(forKey: Self.zoomKey(for: side)) as? Double ?? 1)
         eventTask = Task { [weak self] in
             for await event in events { await self?.handle(event) }
         }

@@ -59,6 +59,10 @@ protocol SwingCamera: AnyObject, Sendable {
     func start(frameRate: Double, side: CameraSide) async throws -> AsyncStream<CameraEvent>
     /// Returns the frame rate actually set (the camera may not go as high as asked).
     func setFrameRate(_ frameRate: Double) async -> Double
+    /// The zoom the current camera allows, as in the Camera app (0.5 = ultra-wide, 1 = main camera).
+    func zoomRange() async -> ClosedRange<Double>
+    /// Returns the zoom now in use (the camera may not go as far as asked).
+    func setZoom(_ zoom: Double) async -> Double
     func saveClip(_ request: CaptureRequest, to url: URL) async throws -> SavedClip
     func stop() async
 }

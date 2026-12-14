@@ -16,6 +16,8 @@ struct SessionView: View {
     @AppStorage(SessionModel.speaksFramingKey) private var speaksFraming = true
     @State private var review: PlaybackModel?
     @State private var reviewFailure: String?
+    /// The zoom when the current pinch began.
+    @State private var pinchStart: Double?
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -24,6 +26,8 @@ struct SessionView: View {
             CameraPreviewView(session: model.camera.previewSession, isRunning: model.status != .starting,
                               side: model.side)
                 .ignoresSafeArea()
+                .gesture(pinchToZoom)
+                .onTapGesture(count: 2) { Task { await model.setZoom(1) } }
             VStack(spacing: 12) {
                 topBar
                 Spacer()
@@ -74,31 +78,18 @@ struct SessionView: View {
                 .minimumScaleFactor(0.6)
                 .frame(minHeight: 44)
                 .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity)
                 .foregroundStyle(SwingView(rawValue: savedView) == nil ? .orange : .primary)
                 .background(.regularMaterial, in: .capsule)
         }
         .accessibilityLabel("View: \(SwingView(rawValue: savedView)?.label ?? "not set"). Change view.")
     }
 
-    /// Two rows so the controls stay one line each on a narrow iPhone with large text.
+    /// Rows sized for a narrow iPhone with large text: the session buttons, then the club and view (each
+    /// sharing the width so their names show), then the status.
     private var topBar: some View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
-                Menu {
-                    Picker("Club", selection: $model.club) {
-                        ForEach(ClubGroup.allCases) { Text($0.label).tag($0) }
-                    }
-                } label: {
-                    Label(model.club.label, systemImage: "figure.golf")
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .frame(minHeight: 44)
-                        .padding(.horizontal, 12)
-                        .background(.regularMaterial, in: .capsule)
-                }
-                .accessibilityLabel("Club: \(model.club.label). Change club.")
-                viewMenu
-                Spacer(minLength: 0)
                 Button {
                     Task { await model.switchCamera() }
                 } label: {
@@ -108,6 +99,7 @@ struct SessionView: View {
                 }
                 .disabled(!model.canSwitchCamera)
                 .accessibilityLabel(model.side == .back ? "Switch to front camera" : "Switch to back camera")
+                Spacer(minLength: 0)
                 Button {
                     Task {
                         await model.end()
@@ -123,6 +115,23 @@ struct SessionView: View {
                         .background(.red, in: .capsule)
                 }
                 .disabled(model.status == .ending)
+            }
+            HStack(spacing: 10) {
+                Menu {
+                    Picker("Club", selection: $model.club) {
+                        ForEach(ClubGroup.allCases) { Text($0.label).tag($0) }
+                    }
+                } label: {
+                    Label(model.club.label, systemImage: "figure.golf")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .frame(minHeight: 44)
+                        .padding(.horizontal, 12)
+                        .frame(maxWidth: .infinity)
+                        .background(.regularMaterial, in: .capsule)
+                }
+                .accessibilityLabel("Club: \(model.club.label). Change club.")
+                viewMenu
             }
             Text(statusText)
                 .font(.headline)
@@ -181,8 +190,43 @@ struct SessionView: View {
         }
     }
 
+    /// Pinch the live picture to zoom the camera, as in the Camera app; it changes what's filmed.
+    private var pinchToZoom: some Gesture {
+        MagnifyGesture()
+            .onChanged { value in
+                let start = pinchStart ?? model.zoom
+                pinchStart = start
+                Task { await model.setZoom(start * value.magnification) }
+            }
+            .onEnded { _ in pinchStart = nil }
+    }
+
+    /// Shows the zoom; tapping swaps between 1× and the widest (or back to 1×), like the Camera app.
+    @ViewBuilder private var zoomButton: some View {
+        if model.zoomRange.upperBound > model.zoomRange.lowerBound {
+            let label = model.zoom.formatted(.number.precision(.fractionLength(0...1))) + "×"
+            Button {
+                let wide = model.zoomRange.lowerBound
+                Task { await model.setZoom(model.zoom == 1 && wide < 1 ? wide : 1) }
+            } label: {
+                Text(label)
+                    .font(.footnote.bold().monospacedDigit())
+                    .frame(minWidth: 44, minHeight: 44)
+                    .background(.regularMaterial, in: .circle)
+            }
+            .foregroundStyle(model.zoom == 1 ? Color.primary : Color.yellow)
+            .accessibilityLabel("Zoom \(label)")
+            .accessibilityHint("Pinch the picture to zoom in or out. Double-tap the picture to go back to 1×.")
+            .accessibilityAdjustableAction { direction in
+                let step = direction == .increment ? 0.5 : -0.5
+                Task { await model.setZoom(model.zoom + step) }
+            }
+        }
+    }
+
     private var bottomBar: some View {
         VStack(spacing: 10) {
+            zoomButton
             Button {
                 Task { await model.keepThat() }
             } label: {
