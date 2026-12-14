@@ -15,7 +15,7 @@ struct SessionModelTests {
         let model = SessionModel(club: .midIron, camera: camera, folder: folder, thermalState: { .nominal })
         model.replaysSwings = replaysSwings
         await model.start()
-        await model.handle(.impact(20))
+        await model.handleSwing(at: 20)
         #expect(model.status == .heard)
         await model.handle(.mediaReached(21.0))
         #expect(model.swings.isEmpty)
@@ -33,6 +33,26 @@ struct SessionModelTests {
             model.replayFinished()
             #expect(model.status == .listening)
         }
+    }
+
+    /// A strike heard while the golfer stood still came from somewhere else (the next bay) and isn't saved;
+    /// nor is one with no golfer in view (owner's clap test, 14 Dec 2026: claps at the desk and while moving
+    /// the devices were all saved). Only with the hands seen moving is it saved.
+    @Test(arguments: [(seen: false, moved: false), (seen: true, moved: false), (seen: true, moved: true)])
+    func heardStrikeIsSavedOnlyIfTheHandsWereSeenMoving(seen: Bool, moved: Bool) async throws {
+        let handsMoved = seen && moved
+        let camera = FakeCamera()
+        let model = SessionModel(club: .driver, camera: camera, folder: folder, thermalState: { .nominal })
+        await model.start()
+        for k in 0..<10 where seen {
+            let t = 17.5 + Double(k) * 0.25
+            let y = moved && k == 7 ? 0.8 : 0.4
+            await model.handle(.hands(HandSighting(time: t, x: 0.5, y: y, bodyHeight: 0.6)))
+        }
+        await model.handle(.impact(20))
+        await model.handle(.mediaReached(21.6))
+        #expect(model.swings.count == (handsMoved ? 1 : 0))
+        #expect(model.status == (handsMoved ? .captured(number: 1) : .listening))
     }
 
     @Test func keptSwingIsNamedWithItsClubCameraAndKept() async throws {
@@ -78,7 +98,7 @@ struct SessionModelTests {
         let camera = FakeCamera()
         let model = SessionModel(club: .driver, camera: camera, folder: folder, thermalState: { .nominal })
         await model.start()
-        await model.handle(.impact(20))
+        await model.handleSwing(at: 20)
         await model.follow(side: .front)
         #expect(await camera.starts == [.back])
 
@@ -92,7 +112,7 @@ struct SessionModelTests {
         let camera = FakeCamera()
         let model = SessionModel(club: .driver, camera: camera, folder: folder, thermalState: { .nominal })
         await model.start()
-        await model.handle(.impact(20))
+        await model.handleSwing(at: 20)
         await model.handle(.mediaReached(20.5))
         await model.end()
 
@@ -129,7 +149,7 @@ struct SessionModelTests {
         let camera = FakeCamera()
         let model = SessionModel(club: .driver, camera: camera, folder: folder, thermalState: { .nominal })
         await model.start()
-        await model.handle(.impact(20))
+        await model.handleSwing(at: 20)
         await model.handle(.mediaReached(20.5))
         #expect(!model.canSwitchCamera)
         await model.switchCamera()

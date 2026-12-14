@@ -84,6 +84,7 @@ final class SessionModel {
     @ObservationIgnored private let folder: WorkingFolder
     @ObservationIgnored private let thermalState: @MainActor () -> ProcessInfo.ThermalState
     @ObservationIgnored private var flow = SessionFlow()
+    @ObservationIgnored private var motion = SwingMotion()
     @ObservationIgnored private var latestMedia: Double?
     private var targetFrameRate = FrameRateRule.normal
     @ObservationIgnored private var eventTask: Task<Void, Never>?
@@ -105,7 +106,7 @@ final class SessionModel {
         do {
             try await startCamera()
         } catch {
-            failure = Self.failure(for: error)
+            failure = Failure(startError: error)
             status = .ended
             return
         }
@@ -130,7 +131,7 @@ final class SessionModel {
         do {
             try await startCamera()
         } catch {
-            failure = Self.failure(for: error)
+            failure = Failure(startError: error)
             status = .ended
             return
         }
@@ -164,7 +165,8 @@ final class SessionModel {
         case .started(let rate):
             frameRate = rate
         case .impact(let time):
-            guard flow.impactHeard(at: time) else { return }
+            // A sound without the golfer seen swinging came from somewhere else (the next bay, say).
+            guard motion.sawSwing(before: time), flow.impactHeard(at: time) else { return }
             onCapture?(time, false)
             if replay == nil && status != .interrupted { status = .heard }
         case .mediaReached(let time):
@@ -178,6 +180,8 @@ final class SessionModel {
             status = .listening
         case .framing(let advice):
             framing = advice
+        case .hands(let sighting):
+            motion.add(sighting)
         case .failed(let details):
             failure = Failure(message: "Filming stopped unexpectedly. End the session and start a new one.",
                               details: details)
@@ -228,6 +232,11 @@ final class SessionModel {
         return true
     }
 
+    /// Takes deleted swings off the list; their files are already gone.
+    func forget(_ ids: Set<Int>) {
+        swings.removeAll { ids.contains($0.id) }
+    }
+
     func replayFinished() {
         replay = nil
         if status != .interrupted { status = .listening }
@@ -246,7 +255,7 @@ final class SessionModel {
 
     private func save(_ request: CaptureRequest, replay showReplay: Bool) async {
         do {
-            let url = try folder.newFile(prefix: Self.filePrefix(for: request, club: club, side: side, number: swings.count + 1),
+            let url = try folder.newFile(prefix: request.filePrefix(club: club, side: side, number: swings.count + 1),
                                          extension: "mov")
             let clip = try await camera.saveClip(request, to: url)
             let moment = request.impact ?? request.end
@@ -269,35 +278,10 @@ final class SessionModel {
         }
     }
 
-    /// e.g. "20261213-101502-driver-back-heard-3-": when, club, which camera, heard by the app or kept by a
-    /// tap, swing number.
-    private static func filePrefix(for request: CaptureRequest, club: ClubGroup, side: CameraSide,
-                                   number: Int) -> String {
-        let how = request.impact == nil ? "kept" : "heard"
-        let when = Date.now.formatted(.verbatim("\(year: .defaultDigits)\(month: .twoDigits)\(day: .twoDigits)-\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)\(second: .twoDigits)",
-                                                timeZone: .current, calendar: Calendar(identifier: .gregorian)))
-        return "\(when)-\(club.rawValue)-\(side.rawValue)-\(how)-\(number)-"
-    }
-
     private func checkHeat() {
         let target = FrameRateRule.frameRate(for: thermalState(), current: targetFrameRate)
         guard target != targetFrameRate else { return }
         targetFrameRate = target
         Task { frameRate = await camera.setFrameRate(target) }
-    }
-
-    private static func failure(for error: Error) -> Failure {
-        let opensSettings = [CameraError.cameraDenied, .microphoneDenied].contains(error as? CameraError)
-        let message = switch error {
-        case CameraError.cameraDenied:
-            "WatchMySwing needs the camera to film your swing. Turn it on in Settings, then start again."
-        case CameraError.microphoneDenied:
-            "WatchMySwing needs the microphone to hear when you hit the ball. Turn it on in Settings, then start again."
-        case CameraError.noCamera, CameraError.noMicrophone:
-            "This device doesn't have the camera or microphone WatchMySwing needs."
-        default:
-            "The camera couldn't start. Try again."
-        }
-        return Failure(message: message, details: String(describing: error), opensSettings: opensSettings)
     }
 }

@@ -103,3 +103,9 @@ private final class Feeder: @unchecked Sendable {
         }
     }
 }
+
+/// A finished media buffer handed between queues.
+/// @unchecked: compressed frames and copied sound are never changed after they're made.
+struct SampleBox: @unchecked Sendable {
+    let sample: CMSampleBuffer
+}

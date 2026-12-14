@@ -25,8 +25,10 @@ enum CameraEvent: Sendable, Equatable {
     case resumed
     /// Filming stopped and couldn't restart. Technical detail for "Details".
     case failed(String)
-    /// How well the golfer is framed in the live picture. Sent about twice a second.
+    /// How well the golfer is framed in the live picture. Sent about four times a second.
     case framing(FramingAdvice)
+    /// Where the golfer's hands were in a live frame; sent with the framing advice when the hands were found.
+    case hands(HandSighting)
 }
 
 struct SavedClip: Sendable, Equatable {

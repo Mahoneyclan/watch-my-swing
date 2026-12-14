@@ -1,5 +1,5 @@
-// Turns microphone sound into one channel of plain numbers for the impact finder, and back into sound
-// buffers for saving with the clip.
+// Turns microphone sound into one channel of plain numbers for the impact finder, listens for strikes in it,
+// and turns it back into sound buffers for saving with the clip.
 import AVFoundation
 
 /// Used only on the camera's queue.
@@ -31,6 +31,31 @@ final class MicrophoneConverter {
         converter = made
         inputFormat = input
         return made
+    }
+}
+
+/// Hears strikes in live microphone sound and copies the sound for saving. Used only on the camera's queue.
+final class ImpactListener {
+    private let microphone = MicrophoneConverter()
+    private var detector: ImpactDetector?
+    private var expectedNextSound: Double?
+
+    func reset() {
+        detector = nil
+        expectedNextSound = nil
+    }
+
+    /// The strikes heard in this buffer (camera-clock times) and a copy of its sound; nil if it couldn't be read.
+    func listen(to sample: CMSampleBuffer) -> (impacts: [Double], copy: CMSampleBuffer?)? {
+        guard let (samples, sampleRate) = microphone.monoSamples(from: sample) else { return nil }
+        let time = sample.presentationTimeStamp.seconds
+        // The impact finder counts samples to tell the time, so it restarts if the sound skips.
+        if detector == nil || abs(time - (expectedNextSound ?? time)) > 0.005 {
+            detector = ImpactDetector(sampleRate: sampleRate, startTime: time)
+        }
+        expectedNextSound = time + Double(samples.count) / sampleRate
+        let impacts = detector?.process(samples).map(\.time) ?? []
+        return (impacts, AudioBufferMaker.sampleBuffer(samples, sampleRate: sampleRate, time: sample.presentationTimeStamp))
     }
 }
 

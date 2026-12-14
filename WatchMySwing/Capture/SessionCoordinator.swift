@@ -56,6 +56,16 @@ final class SessionCoordinator {
         session = nil
     }
 
+    /// Deletes the chosen swings, both angles of each, from this device (the other device keeps its own).
+    /// Not while filming: a clip could still be being saved or sent.
+    func deleteSwings(_ ids: Set<Int>) async throws {
+        guard !isFilming, let session else { return }
+        for swing in session.swings where ids.contains(swing.id) {
+            try await Self.remove([swing.url] + [swing.otherAngle?.url].compactMap { $0 })
+            session.forget([swing.id])   // One at a time, so the list never shows a swing whose file is gone.
+        }
+    }
+
     /// Bytes the saved swings use on this device.
     func storageUsed() async throws -> Int64 {
         try await Self.bytesUsed(folder)
@@ -63,6 +73,9 @@ final class SessionCoordinator {
 
     // File work, kept off the main thread.
     @concurrent private static func clear(_ folder: WorkingFolder) async throws { try folder.clear() }
+    @concurrent private static func remove(_ urls: [URL]) async throws {
+        for url in urls { try FileManager.default.removeItem(at: url) }
+    }
     @concurrent private static func bytesUsed(_ folder: WorkingFolder) async throws -> Int64 { try folder.bytesUsed() }
 
     /// Shown on the filming screen, so it's clear whether the other device is following.

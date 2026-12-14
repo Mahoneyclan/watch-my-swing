@@ -154,7 +154,7 @@ struct SessionCoordinatorTests {
         await iPhone.start()
         await iPhone.handle(.mediaReached(1_110))
 
-        await iPad.handle(.impact(1_005))      // iPad clock; the same moment is 1 105 on the iPhone's.
+        await iPad.handleSwing(at: 1_005)      // iPad clock; the same moment is 1 105 on the iPhone's.
         pump(pair)
         await settle { iPhone.swings.count == 1 }
 
@@ -172,8 +172,8 @@ struct SessionCoordinatorTests {
         await iPad.start()
         await iPhone.start()
 
-        await iPad.handle(.impact(1_005))
-        await iPhone.handle(.impact(1_105.05))
+        await iPad.handleSwing(at: 1_005)
+        await iPhone.handleSwing(at: 1_105.05)
         pump(pair)
         await iPad.handle(.mediaReached(1_010))
         await iPhone.handle(.mediaReached(1_110))
@@ -211,7 +211,7 @@ struct SessionCoordinatorTests {
         await iPad.start()
         await iPhone.start()
 
-        await iPad.handle(.impact(1_005))      // The same moment is 1 105 on the iPhone's clock.
+        await iPad.handleSwing(at: 1_005)      // The same moment is 1 105 on the iPhone's clock.
         pump(pair)
         await iPad.handle(.mediaReached(1_010))
         await iPhone.handle(.mediaReached(1_110))
@@ -237,7 +237,7 @@ struct SessionCoordinatorTests {
         let iPhone = try #require(pair.iPhone.session)
         await iPad.start()
         await iPhone.start()
-        await iPad.handle(.impact(1_005))
+        await iPad.handleSwing(at: 1_005)
         pump(pair)
         await iPad.handle(.mediaReached(1_010))
         await iPhone.handle(.mediaReached(1_110))
@@ -253,5 +253,40 @@ struct SessionCoordinatorTests {
         #expect(try await pair.iPad.storageUsed() == 0)
         #expect(pair.iPad.session == nil)
         #expect(try await pair.iPhone.storageUsed() > 0)
+    }
+
+    /// Owner's request, 14 Dec 2026: delete chosen swings. Only those, both angles of each, this device only.
+    @Test func deletingChosenSwingsRemovesOnlyThoseAndBothTheirAngles() async throws {
+        let pair = linkedPair(folders: "SessionCoordinatorTests-deleteSome")
+        pair.iPad.startHere(club: .driver, side: .back)
+        pump(pair)
+        let iPad = try #require(pair.iPad.session)
+        let iPhone = try #require(pair.iPhone.session)
+        await iPad.start()
+        await iPhone.start()
+        for time in [1_005.0, 1_020.0] {
+            await iPad.handleSwing(at: time)
+            pump(pair)
+            await iPad.handle(.mediaReached(time + 5))
+            await iPhone.handle(.mediaReached(time + 105))
+        }
+        await settle {
+            pump(pair)
+            return iPad.swings.count == 2 && iPad.swings.allSatisfy { $0.otherAngle != nil }
+        }
+        let gone = try #require(iPad.swings.first)
+        let kept = try #require(iPad.swings.last)
+
+        try await pair.iPad.deleteSwings([gone.id])        // Not while filming.
+        #expect(iPad.swings.count == 2)
+
+        await iPad.end()
+        pair.iPad.endHere()
+        try await pair.iPad.deleteSwings([gone.id])
+        #expect(iPad.swings == [kept])
+        let fileThere = { (url: URL?) in url.map { FileManager.default.fileExists(atPath: $0.path()) } }
+        #expect(fileThere(gone.url) == false && fileThere(gone.otherAngle?.url) == false)
+        #expect(fileThere(kept.url) == true && fileThere(kept.otherAngle?.url) == true)
+        #expect(iPhone.swings.count == 2)
     }
 }

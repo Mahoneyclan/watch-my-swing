@@ -19,9 +19,7 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
     private var frameRate = FrameRateRule.normal
     private var video = DashcamBuffer<CMSampleBuffer>(keepSeconds: 8)
     private var audio = DashcamBuffer<CMSampleBuffer>(keepSeconds: 8)
-    private let microphone = MicrophoneConverter()
-    private var detector: ImpactDetector?
-    private var expectedNextSound: Double?
+    private let listener = ImpactListener()
     private var events: AsyncStream<CameraEvent>.Continuation?
     private var lastReported = -Double.infinity
     private var reportedEncodeFailure = false
@@ -33,7 +31,6 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
     private var lastFrameArrival: UInt64 = 0
     private var isStalled = false
     private let framing = FramingReader()
-    private var lastFramingCheck: UInt64 = 0
     /// The upright turn for the framing check, refreshed twice a second.
     private var framingAngle = 0.0
     private var observers: [NSObjectProtocol] = []
@@ -92,7 +89,7 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
             self.isStalled = false
             self.video.removeAll()
             self.audio.removeAll()
-            self.detector = nil
+            self.listener.reset()
             self.events?.finish()
             self.events = nil
         }
@@ -237,12 +234,6 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
     }
 }
 
-/// A finished media buffer handed between queues.
-/// @unchecked: compressed frames and copied sound are never changed after they're made.
-struct SampleBox: @unchecked Sendable {
-    let sample: CMSampleBuffer
-}
-
 // MARK: Frames and sound arriving (on the queue)
 
 extension CameraRecorder: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
@@ -252,10 +243,9 @@ extension CameraRecorder: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptur
 
     private func compress(_ sample: CMSampleBuffer) {
         guard let image = sample.imageBuffer else { return }
-        let now = DispatchTime.now().uptimeNanoseconds
-        if now - lastFramingCheck > 500_000_000 {
-            lastFramingCheck = now
-            framing.check(image, rotationAngle: framingAngle) { [weak self] advice in self?.send(.framing(advice)) }
+        framing.offer(image, time: sample.presentationTimeStamp.seconds, rotationAngle: framingAngle) { [weak self] advice, hands in
+            self?.send(.framing(advice))
+            if let hands { self?.send(.hands(hands)) }
         }
         if encoder == nil {
             do {
@@ -303,16 +293,8 @@ extension CameraRecorder: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptur
     }
 
     private func listen(to sample: CMSampleBuffer) {
-        guard let (samples, sampleRate) = microphone.monoSamples(from: sample) else { return }
-        let time = sample.presentationTimeStamp.seconds
-        // The impact finder counts samples to tell the time, so it restarts if the sound skips.
-        if detector == nil || abs(time - (expectedNextSound ?? time)) > 0.005 {
-            detector = ImpactDetector(sampleRate: sampleRate, startTime: time)
-        }
-        expectedNextSound = time + Double(samples.count) / sampleRate
-        for impact in detector?.process(samples) ?? [] { events?.yield(.impact(impact.time)) }
-        if let copy = AudioBufferMaker.sampleBuffer(samples, sampleRate: sampleRate, time: sample.presentationTimeStamp) {
-            audio.append(time: time, canStart: true, item: copy)
-        }
+        guard let heard = listener.listen(to: sample) else { return }
+        for time in heard.impacts { events?.yield(.impact(time)) }
+        if let copy = heard.copy { audio.append(time: sample.presentationTimeStamp.seconds, canStart: true, item: copy) }
     }
 }

@@ -1,5 +1,6 @@
-// Runs body tracking on one live camera frame, on its own queue so filming isn't slowed, and turns the
-// result into framing advice. Only one frame is looked at at a time; frames arriving meanwhile are skipped.
+// Runs body tracking on a live camera frame four times a second, on its own queue so filming isn't slowed,
+// and turns the result into framing advice and where the hands are (for SwingMotion). Only one frame is looked
+// at at a time; frames arriving meanwhile are skipped.
 import CoreVideo
 import ImageIO
 import Synchronization
@@ -8,25 +9,50 @@ import Vision
 final class FramingReader: Sendable {
     private let queue = DispatchQueue(label: "com.mahoney.watchmyswing.framing", qos: .utility)
     private let busy = Mutex(false)
+    private let lastCheck = Mutex(-Double.infinity)
+    static let everySeconds = 0.25
 
+    /// Call with every frame; one is looked at every quarter second. `time` is the frame's camera-clock time;
     /// `rotationAngle` is the turn that makes the camera's picture upright (0, 90, 180 or 270).
-    func check(_ frame: CVPixelBuffer, rotationAngle: Double, done: @escaping @Sendable (FramingAdvice) -> Void) {
+    func offer(_ frame: CVPixelBuffer, time: Double, rotationAngle: Double,
+               done: @escaping @Sendable (FramingAdvice, HandSighting?) -> Void) {
+        let isDue = lastCheck.withLock { last in
+            guard time - last >= Self.everySeconds else { return false }
+            last = time
+            return true
+        }
+        guard isDue else { return }
         let alreadyBusy = busy.withLock { busy in
             defer { busy = true }
             return busy
         }
         guard !alreadyBusy else { return }
+        let width = Double(CVPixelBufferGetWidth(frame)), height = Double(CVPixelBufferGetHeight(frame))
+        let isTurned = Int(rotationAngle.rounded()) % 180 == 90
+        let uprightShape = isTurned ? height / width : width / height
         let box = FrameBox(buffer: frame)
         queue.async { [self] in
             defer { busy.withLock { $0 = false } }
             let request = VNDetectHumanBodyPoseRequest()
             let handler = VNImageRequestHandler(cvPixelBuffer: box.buffer,
                                                 orientation: Self.orientation(for: rotationAngle))
-            // A frame Vision can't read just means no advice this time; the next check is half a second away.
+            // A frame Vision can't read just means no advice this time; the next check is a quarter second away.
             guard (try? handler.perform([request])) != nil else { return }
             let golfer = (request.results ?? []).map(Self.joints).max { Self.size($0) < Self.size($1) } ?? [:]
-            done(FramingCheck.advice(for: golfer))
+            done(FramingCheck.advice(for: golfer), Self.hands(of: golfer, at: time, shape: uprightShape))
         }
+    }
+
+    /// The midpoint of the wrists the tracker is sure of, with x stretched by the picture's width ÷ height so
+    /// both directions are in picture heights. Nil if no wrist or too little of the body was found.
+    static func hands(of golfer: [BodyJoint: PoseJoint], at time: Double, shape: Double) -> HandSighting? {
+        let sure = golfer.filter { $0.value.confidence >= 0.3 }
+        let wrists = [sure[.leftWrist], sure[.rightWrist]].compactMap { $0 }
+        guard !wrists.isEmpty, let top = sure.values.map(\.y).max(), let bottom = sure.values.map(\.y).min(),
+              top > bottom else { return nil }
+        let count = Double(wrists.count)
+        return HandSighting(time: time, x: wrists.map(\.x).reduce(0, +) / count * shape,
+                            y: wrists.map(\.y).reduce(0, +) / count, bodyHeight: top - bottom)
     }
 
     static func orientation(for angle: Double) -> CGImagePropertyOrientation {

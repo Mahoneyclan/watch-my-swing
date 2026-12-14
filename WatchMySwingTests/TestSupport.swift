@@ -31,3 +31,14 @@ enum TestData {
     static let impactInSoundSample = 1.4985
     static let impactInSourceVideo = 11.4985
 }
+
+extension SessionModel {
+    /// A swing as the camera reports it: the hands seen moving for 2.5 s, then the strike heard.
+    func handleSwing(at impact: Double) async {
+        for k in 0..<10 {
+            let t = impact - 2.5 + Double(k) * 0.25
+            await handle(.hands(HandSighting(time: t, x: 0.5, y: k == 7 ? 0.8 : 0.4, bodyHeight: 0.6)))
+        }
+        await handle(.impact(impact))
+    }
+}

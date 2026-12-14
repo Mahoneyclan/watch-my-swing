@@ -1,5 +1,6 @@
 // The rules of a capture session, kept apart from the camera so they can be tested: when a crack is heard,
 // wait until 1.5 s after it has been filmed, then ask for 3 s before to 1.5 s after to be saved.
+// Also: file names for saved swings, and the message shown when filming can't start.
 import Foundation
 
 struct CaptureRequest: Equatable, Sendable {
@@ -8,6 +9,17 @@ struct CaptureRequest: Equatable, Sendable {
     let end: Double
     /// When the crack was heard; nil when the golfer tapped Keep That.
     let impact: Double?
+}
+
+extension CaptureRequest {
+    /// e.g. "20261213-101502-driver-back-heard-3-": when, club, which camera, heard by the app or kept by a
+    /// tap, swing number.
+    func filePrefix(club: ClubGroup, side: CameraSide, number: Int) -> String {
+        let how = impact == nil ? "kept" : "heard"
+        let when = Date.now.formatted(.verbatim("\(year: .defaultDigits)\(month: .twoDigits)\(day: .twoDigits)-\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)\(second: .twoDigits)",
+                                                timeZone: .current, calendar: Calendar(identifier: .gregorian)))
+        return "\(when)-\(club.rawValue)-\(side.rawValue)-\(how)-\(number)-"
+    }
 }
 
 struct SessionFlow {
@@ -96,5 +108,23 @@ enum FrameRateRule {
         case .serious, .critical: warm
         default: current
         }
+    }
+}
+
+/// What to tell the golfer when filming couldn't start.
+extension SessionModel.Failure {
+    init(startError error: Error) {
+        let opensSettings = [CameraError.cameraDenied, .microphoneDenied].contains(error as? CameraError)
+        let message = switch error {
+        case CameraError.cameraDenied:
+            "WatchMySwing needs the camera to film your swing. Turn it on in Settings, then start again."
+        case CameraError.microphoneDenied:
+            "WatchMySwing needs the microphone to hear when you hit the ball. Turn it on in Settings, then start again."
+        case CameraError.noCamera, CameraError.noMicrophone:
+            "This device doesn't have the camera or microphone WatchMySwing needs."
+        default:
+            "The camera couldn't start. Try again."
+        }
+        self.init(message: message, details: String(describing: error), opensSettings: opensSettings)
     }
 }
