@@ -88,6 +88,23 @@ struct SessionModelTests {
         return model
     }
 
+    /// What analysis will need later is saved with each swing: the view, handedness, and how impact was found.
+    @Test func eachSwingRecordsHowItWasFilmed() async throws {
+        let model = SessionModel(club: .driver, camera: FakeCamera(), folder: folder, thermalState: { .nominal })
+        model.swingView = .faceOn
+        model.handedness = .left
+        await model.start()
+        await model.handleSwing(at: 20)
+        await model.otherDeviceCaptured(at: 30, kept: false)
+        await model.handle(.mediaReached(32))
+
+        #expect(model.swings.map(\.facts.impactSource) == [.heardHere, .heardByOther])
+        let facts = try #require(model.swings.first?.facts)
+        #expect(facts.view == .faceOn && facts.handedness == .left)
+        #expect(facts.golferHeightInFrame == 0.6)        // From the hands seen before the swing.
+        #expect(facts.deviceModel?.isEmpty == false)
+    }
+
     @Test func keptSwingIsNamedWithItsClubCameraAndKept() async throws {
         let camera = FakeCamera()
         let model = SessionModel(club: .wedge, side: .front, camera: camera, folder: folder, thermalState: { .nominal })

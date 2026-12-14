@@ -26,7 +26,10 @@ struct ContentView: View {
                 .navigationTitle("WatchMySwing")
             }
         }
-        .task { await coordinator.library.start() }
+        .task {
+            await coordinator.library.start()
+            coordinator.analysis = Self.analysisQueue(for: coordinator.library)
+        }
         .onChange(of: scenePhase, initial: true) {
             if scenePhase == .active { coordinator.link.connect() }
         }
@@ -34,6 +37,15 @@ struct ContentView: View {
             if let session = coordinator.session {
                 SessionView(model: session, linkNote: coordinator.linkNote) { coordinator.endHere() }
             }
+        }
+    }
+
+    /// No analyzer yet (slice 5), so nothing is analysed or shown; the results store is opened so slice 5
+    /// only has to supply the analyzer. If it can't be opened, analysis is simply off.
+    private static func analysisQueue(for library: SwingLibrary) -> AnalysisQueue? {
+        guard let container = try? AnalysisStore.container(at: AnalysisStore.onDeviceURL()) else { return nil }
+        return AnalysisQueue(analyzer: nil, store: AnalysisStore(container: container)) { name in
+            library.sessions.lazy.flatMap(\.swings).first { $0.url.lastPathComponent == name }
         }
     }
 

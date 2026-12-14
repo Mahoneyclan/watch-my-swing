@@ -42,7 +42,7 @@ struct SessionFlowTests {
         let tapHereToo = flow.keepThat(now: 40.4)
         #expect(kept && tapHereToo == nil)
         #expect(flow.mediaReached(39.9).isEmpty)
-        #expect(flow.mediaReached(40) == [CaptureRequest(id: 1, start: 35.5, end: 40, impact: nil)])
+        #expect(flow.mediaReached(40) == [CaptureRequest(id: 1, start: 35.5, end: 40, impact: nil, byOtherDevice: true)])
     }
 
     @Test func endingMidSwingKeepsWhatWasFilmed() {

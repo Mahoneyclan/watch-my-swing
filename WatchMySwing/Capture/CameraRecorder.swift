@@ -63,15 +63,17 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
     }
 
     func saveClip(_ request: CaptureRequest, to url: URL) async throws -> SavedClip {
-        let (frames, sounds, angle) = await onQueue {
+        let (frames, sounds, angle, facts) = await onQueue {
             (self.video.entries(from: request.start, to: request.end).map { SampleBox(sample: $0.item) },
              self.audio.entries(from: request.start, to: request.end).map { SampleBox(sample: $0.item) },
-             self.tilt.clipAngle(mount: self.cameraMount))
+             self.tilt.clipAngle(mount: self.cameraMount),
+             CameraFacts(cameraLens: self.camera?.deviceType.rawValue, zoomFactor: self.camera.map { Double($0.videoZoomFactor) },
+                         gravity: self.tilt.gravity))
         }
         guard let first = frames.first else { throw CameraError.nothingFilmed }
         try await ClipWriter.write(video: frames.map(\.sample), audio: sounds.map(\.sample), to: url, rotationAngle: angle)
         let size = try FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false))[.size] as? Int64
-        return SavedClip(url: url, startTime: first.sample.presentationTimeStamp.seconds, bytes: size ?? 0)
+        return SavedClip(url: url, startTime: first.sample.presentationTimeStamp.seconds, bytes: size ?? 0, camera: facts)
     }
 
     func stop() async {

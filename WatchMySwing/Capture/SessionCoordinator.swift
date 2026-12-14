@@ -11,7 +11,11 @@ final class SessionCoordinator {
     let library: SwingLibrary
     private(set) var session: SessionModel?
     /// True while the filming screen should be showing.
-    var isFilming = false
+    var isFilming = false {
+        didSet { if isFilming != oldValue { analysis?.filmingChanged(isFilming) } }
+    }
+    /// Analyses swings once filming stops; nil in tests that don't need it.
+    @ObservationIgnored var analysis: AnalysisQueue?
 
     @ObservationIgnored private let makeCamera: @MainActor () -> any SwingCamera
     @ObservationIgnored private let folder: WorkingFolder
@@ -57,6 +61,7 @@ final class SessionCoordinator {
         await link.forgetClips()
         try await Self.clear(folder)
         library.removeAll()
+        analysis?.allSwingsDeleted()
         session = nil
     }
 
@@ -74,6 +79,7 @@ final class SessionCoordinator {
             // One at a time, so the list never shows a swing whose file is gone.
             session?.forget([swing.url])
             library.remove([swing])
+            analysis?.swingsDeleted([swing.url.lastPathComponent])
         }
     }
 
@@ -123,7 +129,10 @@ final class SessionCoordinator {
         }
         model.onCapture = { [weak self] time, kept in self?.link.sendCapture(at: time, kept: kept) }
         model.onSaved = { [weak self] swing in
-            self?.library.add(swing, session: sessionID)
+            var recorded = swing
+            if self?.link.paired != nil { recorded.facts.clockRoundTrip = self?.link.clock.best?.roundTrip }
+            self?.library.add(recorded, session: sessionID)
+            self?.analysis?.swingSaved(recorded)
             // Swings filmed here always have their clock reading.
             guard self?.link.paired != nil, let moment = swing.moment, let momentInClip = swing.momentInClip else { return }
             self?.link.sendClip(swing.url, moment: moment, momentInClip: momentInClip)

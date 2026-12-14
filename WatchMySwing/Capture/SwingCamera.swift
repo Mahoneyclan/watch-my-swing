@@ -36,6 +36,7 @@ struct SavedClip: Sendable, Equatable {
     /// The camera-clock time of the clip's first frame, so the impact can be found inside the clip.
     let startTime: Double
     let bytes: Int64
+    var camera = CameraFacts()
 }
 
 enum CameraError: Error, Equatable {

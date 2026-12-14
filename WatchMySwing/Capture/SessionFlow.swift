@@ -9,6 +9,17 @@ struct CaptureRequest: Equatable, Sendable {
     let end: Double
     /// When the crack was heard; nil when the golfer tapped Keep That.
     let impact: Double?
+    /// Heard or kept on the other device (its time came across the clock gap), not here.
+    var byOtherDevice = false
+
+    var impactSource: ImpactSource {
+        switch (impact == nil, byOtherDevice) {
+        case (false, false): .heardHere
+        case (false, true): .heardByOther
+        case (true, false): .keptHere
+        case (true, true): .keptByOther
+        }
+    }
 }
 
 extension CaptureRequest {
@@ -39,10 +50,11 @@ struct SessionFlow {
 
     /// A strike heard here or by the other device. Returns false if it's one already being saved.
     @discardableResult
-    mutating func impactHeard(at time: Double) -> Bool {
+    mutating func impactHeard(at time: Double, byOtherDevice: Bool = false) -> Bool {
         guard !isEnded, !Self.isNear(time, recentStrikes, within: Self.sameStrikeSeconds) else { return false }
         Self.remember(time, in: &recentStrikes)
-        waiting.append(makeRequest(start: time - Self.secondsBefore, end: time + Self.secondsAfter, impact: time))
+        waiting.append(makeRequest(start: time - Self.secondsBefore, end: time + Self.secondsAfter, impact: time,
+                                   byOtherDevice: byOtherDevice))
         return true
     }
 
@@ -58,7 +70,8 @@ struct SessionFlow {
     mutating func otherDeviceKept(at time: Double) -> Bool {
         guard !isEnded, !Self.isNear(time, recentKeeps, within: Self.sameKeepSeconds) else { return false }
         Self.remember(time, in: &recentKeeps)
-        waiting.append(makeRequest(start: time - Self.secondsBefore - Self.secondsAfter, end: time, impact: nil))
+        waiting.append(makeRequest(start: time - Self.secondsBefore - Self.secondsAfter, end: time, impact: nil,
+                                   byOtherDevice: true))
         return true
     }
 
@@ -86,13 +99,14 @@ struct SessionFlow {
         return waiting.compactMap { request in
             guard latestMedia > request.start else { return nil }
             return CaptureRequest(id: request.id, start: request.start, end: min(request.end, latestMedia),
-                                  impact: request.impact)
+                                  impact: request.impact, byOtherDevice: request.byOtherDevice)
         }
     }
 
-    private mutating func makeRequest(start: Double, end: Double, impact: Double?) -> CaptureRequest {
+    private mutating func makeRequest(start: Double, end: Double, impact: Double?,
+                                      byOtherDevice: Bool = false) -> CaptureRequest {
         defer { nextID += 1 }
-        return CaptureRequest(id: nextID, start: start, end: end, impact: impact)
+        return CaptureRequest(id: nextID, start: start, end: end, impact: impact, byOtherDevice: byOtherDevice)
     }
 }
 

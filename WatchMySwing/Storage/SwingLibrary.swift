@@ -33,7 +33,7 @@ final class SwingLibrary {
     /// The records on disk; in memory only (with a message) if the store can't be opened.
     static func onDevice() -> SwingLibrary {
         do {
-            return SwingLibrary(container: try ModelContainer(for: SavedSwing.self))
+            return SwingLibrary(container: try SwingSchemaV2.container())
         } catch {
             let library = SwingLibrary(container: inMemory())
             library.problem = "Saved swing details couldn't be opened, so swings won't be listed after the app closes. "
@@ -43,10 +43,10 @@ final class SwingLibrary {
     }
 
     static func inMemory() -> ModelContainer {
-        // An in-memory store with one known model can only fail if SwiftData itself is broken.
-        guard let container = try? ModelContainer(for: SavedSwing.self,
-                                                  configurations: ModelConfiguration(isStoredInMemoryOnly: true))
-        else { fatalError("SwiftData couldn't make an in-memory store") }
+        // An in-memory store with known models can only fail if SwiftData itself is broken.
+        guard let container = try? SwingSchemaV2.container(inMemory: true) else {
+            fatalError("SwiftData couldn't make an in-memory store")
+        }
         return container
     }
 
@@ -74,6 +74,7 @@ final class SwingLibrary {
             record.sessionID = session
             record.impactInClip = swing.impactInClip
             record.momentInClip = swing.momentInClip
+            record.facts = swing.facts
             setOtherAngle(of: record, to: swing.otherAngle)
         }
     }
@@ -194,7 +195,8 @@ final class SwingLibrary {
         }
         return CapturedSwing(id: id, number: record.number, url: folder.appending(path: record.fileName),
                              club: club, side: side, kept: record.kept, impactInClip: record.impactInClip,
-                             bytes: record.bytes, moment: nil, momentInClip: record.momentInClip, otherAngle: other)
+                             bytes: record.bytes, moment: nil, momentInClip: record.momentInClip, otherAngle: other,
+                             facts: record.facts)
     }
 
     // MARK: File work, off the main thread

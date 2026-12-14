@@ -29,6 +29,10 @@ final class SessionModel {
     private(set) var replay: CapturedSwing?
     /// Whether each saved swing plays straight away. The owner's setting, off unless turned on (14 Dec 2026).
     var replaysSwings = false
+    /// Saved with each swing for analysis later: this device's view (filming screen) and the golfer's
+    /// handedness (Settings). Nil if not set.
+    var swingView: SwingView?
+    var handedness: Handedness?
     static let replaysSwingsKey = "replaysSwings"
     /// Whether framing advice is spoken. The owner's setting, on unless turned off (14 Dec 2026).
     var speaksFraming = false
@@ -63,6 +67,8 @@ final class SessionModel {
     @ObservationIgnored private var flow = SessionFlow()
     @ObservationIgnored private var motion = SwingMotion()
     @ObservationIgnored private var latestMedia: Double?
+    /// The framing check's answer while waiting for a swing (mid-swing it flickers), saved with the swing.
+    @ObservationIgnored private var framingBeforeSwing: FramingAdvice?
     @ObservationIgnored private var voice = FramingVoice()
     @ObservationIgnored private let speaker: any Speaker
     /// While this device is talking (camera clock), a strike sound could be its own voice.
@@ -164,6 +170,7 @@ final class SessionModel {
             status = .listening
         case .framing(let advice):
             framing = advice
+            if status == .listening { framingBeforeSwing = advice }
             speak(advice)
         case .hands(let sighting):
             motion.add(sighting)
@@ -190,7 +197,7 @@ final class SessionModel {
     /// The other device heard a strike or had Keep That tapped, at `time` on this device's camera clock.
     func otherDeviceCaptured(at time: Double, kept: Bool) async {
         guard canKeep else { return }
-        let isNew = kept ? flow.otherDeviceKept(at: time) : flow.impactHeard(at: time)
+        let isNew = kept ? flow.otherDeviceKept(at: time) : flow.impactHeard(at: time, byOtherDevice: true)
         guard isNew else { return }
         if !kept && replay == nil { status = .heard }
         // Usually that moment is already filmed here, so it can be saved straight away.
@@ -243,10 +250,15 @@ final class SessionModel {
                                          extension: "mov")
             let clip = try await camera.saveClip(request, to: url)
             let moment = request.impact ?? request.end
-            let swing = CapturedSwing(id: request.id, number: swings.count + 1, url: clip.url, club: club, side: side,
+            var swing = CapturedSwing(id: request.id, number: swings.count + 1, url: clip.url, club: club, side: side,
                                       kept: request.impact == nil,
                                       impactInClip: request.impact.map { $0 - clip.startTime }, bytes: clip.bytes,
                                       moment: moment, momentInClip: moment - clip.startTime)
+            swing.facts = SwingFacts(view: swingView, handedness: handedness, deviceModel: DeviceFacts.model,
+                                     cameraLens: clip.camera.cameraLens, zoomFactor: clip.camera.zoomFactor,
+                                     gravity: clip.camera.gravity, framing: framingBeforeSwing,
+                                     golferHeightInFrame: motion.latestBodyHeight, impactSource: request.impactSource,
+                                     appBuild: DeviceFacts.appBuild)
             swings.append(swing)
             onSaved?(swing)
             unmatched.removeAll { attach($0.angle, at: $0.moment) }

@@ -55,20 +55,25 @@ struct SwingLibraryTests {
         let names = ["20261219-101500-driver-back-heard-1-A.mov", "20261219-101500-driver-back-heard-1-B.mov"]
         try write(names, in: folder)
         var filmed = try swing(names[0], in: folder, number: 1)
+        filmed.facts = SwingFacts(view: .downTheLine, handedness: .left, deviceModel: "iPhone18,3",
+                                  cameraLens: "AVCaptureDeviceTypeBuiltInWideAngleCamera", zoomFactor: 1,
+                                  gravity: Gravity(x: 0.02, y: -0.98, z: -0.17), framing: .ok, golferHeightInFrame: 0.62,
+                                  impactSource: .heardByOther, clockRoundTrip: 0.012, appBuild: "1.0 (1)")
 
-        let before = SwingLibrary(container: try ModelContainer(for: SavedSwing.self, configurations: ModelConfiguration(url: store)),
+        let before = SwingLibrary(container: try SwingSchemaV2.container(at: store),
                                   folder: folder)
         before.add(filmed, session: "s1")
         filmed.otherAngle = CapturedSwing.OtherAngle(url: try folder.url().appending(path: names[1]), momentInClip: 2.9)
         before.otherAngleArrived(for: filmed)
 
-        let after = SwingLibrary(container: try ModelContainer(for: SavedSwing.self, configurations: ModelConfiguration(url: store)),
+        let after = SwingLibrary(container: try SwingSchemaV2.container(at: store),
                                  folder: folder)
         await after.start(movingFrom: nil)
         let reopened = try #require(after.lastSession.first)
         #expect(after.lastSession.count == 1)
         #expect(reopened.url == filmed.url && reopened.impactInClip == 3.1 && reopened.momentInClip == 3.1)
         #expect(reopened.otherAngle == filmed.otherAngle)
+        #expect(reopened.facts == filmed.facts)
         #expect(after.problem == nil)
     }
 
@@ -89,6 +94,8 @@ struct SwingLibraryTests {
         // Every session for the Swings screen, newest first, each swing told apart from all the others.
         #expect(library.sessions.map(\.swings.count) == [8, 1])
         #expect(Set(library.sessions.flatMap(\.swings).map(\.id)).count == 9)
+        // Nothing about how they were filmed can be read from a name: left unknown, never guessed.
+        #expect(library.sessions.flatMap(\.swings).allSatisfy { $0.facts == SwingFacts() })
 
         await library.start(movingFrom: old)       // Again, as at the next launch: nothing changes.
         #expect(library.lastSession.map(\.number) == Array(1...8))
@@ -121,6 +128,33 @@ struct SwingLibraryTests {
         #expect(try folder.bytesUsed() == 3)
         try folder.clear()
         #expect(try folder.clips().isEmpty)
+    }
+
+    /// Records saved by the first release (no version, as on the owner's devices) open with the current
+    /// version: nothing lost, the new fields unknown.
+    @Test func recordsFromTheFirstReleaseOpenWithTheCurrentVersion() async throws {
+        let folder = try folder("migrate")
+        let name = "20261214-191154-testClap-front-heard-8-A.mov"
+        try write([name], in: folder)
+        let store = try folder.url().deletingLastPathComponent().appending(path: "SwingLibraryTests-migrate.store")
+        // A store left by an earlier run may or may not be there.
+        for suffix in ["", "-shm", "-wal"] { try? FileManager.default.removeItem(at: URL(filePath: store.path(percentEncoded: false) + suffix)) }
+        do {
+            let first = try ModelContainer(for: SwingSchemaV1.SavedSwing.self, configurations: ModelConfiguration(url: store))
+            let context = ModelContext(first)
+            let old = SwingSchemaV1.SavedSwing(fileName: name, sessionID: "s1", savedAt: .now, clubRawValue: "testClap",
+                                               sideRawValue: "front", number: 8, kept: false, bytes: 3)
+            old.impactInClip = 3.1
+            context.insert(old)
+            try context.save()
+        }
+
+        let library = SwingLibrary(container: try SwingSchemaV2.container(at: store), folder: folder)
+        await library.start(movingFrom: nil)
+        let swing = try #require(library.lastSession.first)
+        #expect(library.problem == nil)
+        #expect(swing.number == 8 && swing.club == .testClap && swing.impactInClip == 3.1)
+        #expect(swing.facts == SwingFacts())
     }
 
     @Test func swingsFolderIsLeftOutOfBackup() throws {

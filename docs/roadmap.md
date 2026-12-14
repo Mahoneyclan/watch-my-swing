@@ -39,6 +39,16 @@ account or subscription. Devices: iPhone 16 / iPad Air M1 or newer, iOS 26 or la
 - Reference: the hand-made "same swing, two angles" side by side of 13 Dec 2026 (in `media/`, not in git)
   is the target for the two-angle review: lined up at impact, skeleton on both, measures per view.
 
+## Slice 5: review screen layout (owner, 14 Dec 2026)
+- Top bar: Done on the left; on the right an analysis switch (videos with or without body tracking drawn
+  on) and Share (standard iOS share sheet, both angles).
+- Middle: the two videos side by side, tracking lines drawn on when the switch is on.
+- Under the videos: the playback controls.
+- Each swing has space for onboard AI feedback (Apple Intelligence: a summary of the swing and its issues,
+  worded from measured facts only). iPad: a panel down the right. iPhone: a pull-up card at the bottom
+  showing the one-line summary, dragged up for the full list.
+- Built in slice 5 when there's something to show, not as empty placeholders now.
+
 ## How it could fail overall (and the fallback)
 - Too big to finish: each slice works alone; slices 1-3 are the core two-angle app.
 - Two-device link unreliable: each device records alone and the other clip is imported (slice 1).

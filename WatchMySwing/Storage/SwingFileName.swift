@@ -1,40 +1,5 @@
-// The lasting record of one saved swing: what the clip file name can't hold (the impact time, which clip is
-// the other angle), so swings survive closing the app. Field names are permanent: add new ones with defaults.
+// Reads what a swing clip's file name records, for rebuilding records of clips that have none.
 import Foundation
-import SwiftData
-
-@Model
-final class SavedSwing {
-    /// The clip's file name in the swings folder (never a full path: the app's folder moves on updates).
-    @Attribute(.unique) var fileName: String
-    /// Swings filmed in one session share this. Rebuilt records use "rebuilt-" and the first swing's name.
-    var sessionID: String
-    var savedAt: Date
-    var clubRawValue: String
-    var sideRawValue: String
-    var number: Int
-    var kept: Bool
-    var bytes: Int64
-    /// Seconds into the clip; nil for records rebuilt from a file name.
-    var impactInClip: Double?
-    var momentInClip: Double?
-    var otherFileName: String?
-    var otherMomentInClip: Double?
-
-    init(fileName: String, sessionID: String, savedAt: Date, club: ClubGroup, side: CameraSide, number: Int,
-         kept: Bool, bytes: Int64, impactInClip: Double? = nil, momentInClip: Double? = nil) {
-        self.fileName = fileName
-        self.sessionID = sessionID
-        self.savedAt = savedAt
-        clubRawValue = club.rawValue
-        sideRawValue = side.rawValue
-        self.number = number
-        self.kept = kept
-        self.bytes = bytes
-        self.impactInClip = impactInClip
-        self.momentInClip = momentInClip
-    }
-}
 
 /// What a clip's file name says: "20261214-191044-driver-back-heard-3-<UUID>.mov" (SessionFlow's filePrefix).
 /// Both angles of a swing share everything before the UUID.

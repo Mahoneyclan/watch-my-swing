@@ -10,6 +10,9 @@ struct SessionView: View {
     @AppStorage(ClubGroup.storageKey) private var savedClub = ClubGroup.driver
     @AppStorage(CameraSide.storageKey) private var savedSide = CameraSide.back
     @AppStorage(SessionModel.replaysSwingsKey) private var replaysSwings = false
+    /// This device's view, remembered per device; empty until first chosen (never guessed).
+    @AppStorage(SwingView.storageKey) private var savedView = ""
+    @AppStorage(Handedness.storageKey) private var handedness = Handedness.right
     @AppStorage(SessionModel.speaksFramingKey) private var speaksFraming = true
     @State private var review: PlaybackModel?
     @State private var reviewFailure: String?
@@ -38,6 +41,8 @@ struct SessionView: View {
         }
         .task {
             model.replaysSwings = replaysSwings
+            model.swingView = SwingView(rawValue: savedView)
+            model.handedness = handedness
             model.speaksFraming = speaksFraming
             await model.start()
         }
@@ -50,6 +55,29 @@ struct SessionView: View {
                 NavigationStack { PlaybackView(model: review, onClose: closeReview) }
             }
         }
+    }
+
+    /// Which way this device looks at the golfer, saved with each swing for analysis later.
+    private var viewMenu: some View {
+        Menu {
+            Picker("This camera films", selection: Binding(
+                get: { SwingView(rawValue: savedView) },
+                set: {
+                    savedView = $0?.rawValue ?? ""
+                    model.swingView = $0
+                })) {
+                ForEach(SwingView.allCases) { Text($0.label).tag(Optional($0)) }
+            }
+        } label: {
+            Label(SwingView(rawValue: savedView)?.label ?? "Set view", systemImage: "eye")
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(minHeight: 44)
+                .padding(.horizontal, 12)
+                .foregroundStyle(SwingView(rawValue: savedView) == nil ? .orange : .primary)
+                .background(.regularMaterial, in: .capsule)
+        }
+        .accessibilityLabel("View: \(SwingView(rawValue: savedView)?.label ?? "not set"). Change view.")
     }
 
     /// Two rows so the controls stay one line each on a narrow iPhone with large text.
@@ -69,6 +97,7 @@ struct SessionView: View {
                         .background(.regularMaterial, in: .capsule)
                 }
                 .accessibilityLabel("Club: \(model.club.label). Change club.")
+                viewMenu
                 Spacer(minLength: 0)
                 Button {
                     Task { await model.switchCamera() }

@@ -1,4 +1,5 @@
-// Every swing saved on this device, newest session first: tap one to watch it, or choose some to delete.
+// Every swing saved on this device, newest session first: tap one to watch it (and share it from there), or
+// choose some to delete.
 // Choosing and deleting work as on the home screen's Last session row.
 import SwiftUI
 

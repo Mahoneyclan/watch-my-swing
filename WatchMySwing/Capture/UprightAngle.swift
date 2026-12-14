@@ -82,5 +82,10 @@ final class TiltReader: Sendable {
         }
     }
 
+    /// The latest reading, for the record of how a clip was filmed; nil before the first one.
+    var gravity: Gravity? {
+        motion.accelerometerData.map { Gravity(x: $0.acceleration.x, y: $0.acceleration.y, z: $0.acceleration.z) }
+    }
+
     func clipAngle(mount: CameraMount) -> Double { UprightAngle.clipAngle(for: turn, mount: mount) }
 }

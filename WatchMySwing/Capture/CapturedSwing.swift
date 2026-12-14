@@ -19,6 +19,8 @@ struct CapturedSwing: Identifiable, Sendable, Equatable {
     let momentInClip: Double?
     /// The other device's clip of this swing, once it has arrived.
     var otherAngle: OtherAngle?
+    /// How it was filmed, for analysis later.
+    var facts = SwingFacts()
 
     struct OtherAngle: Sendable, Equatable {
         let url: URL

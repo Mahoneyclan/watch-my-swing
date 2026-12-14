@@ -2,7 +2,8 @@
 // and roughly centred. Gives one plain instruction to fix the most important problem.
 // Positions are 0–1 across the upright picture, from the bottom-left corner (Apple Vision's convention).
 
-enum FramingAdvice: Equatable, Sendable {
+/// Raw values are stored with each swing: never rename.
+enum FramingAdvice: String, Equatable, Sendable {
     case ok
     case noGolfer
     case feetOut

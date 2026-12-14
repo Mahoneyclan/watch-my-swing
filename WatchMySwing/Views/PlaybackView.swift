@@ -1,5 +1,5 @@
 // Main screen: the clips side by side (on every device: the owner's choice, 14 Dec 2026), how they were
-// lined up, and the controls.
+// lined up, the controls, and Share (the standard iOS share sheet: save to Photos, AirDrop, Messages).
 import SwiftUI
 
 struct PlaybackView: View {
@@ -23,6 +23,11 @@ struct PlaybackView: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Done", action: onClose)
+            }
+            ToolbarItem(placement: .primaryAction) {
+                ShareLink(items: model.swing.clips.map(\.url)) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
             }
         }
     }

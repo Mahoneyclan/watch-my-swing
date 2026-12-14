@@ -24,6 +24,9 @@ struct SwingMotion {
 
     private var sightings: [HandSighting] = []
 
+    /// The golfer's tracked height (share of the picture) last seen: the scale for measures later.
+    var latestBodyHeight: Double? { sightings.last?.bodyHeight }
+
     mutating func add(_ sighting: HandSighting) {
         sightings.append(sighting)
         sightings.removeAll { $0.time < sighting.time - 2 * Self.lookBackSeconds }
