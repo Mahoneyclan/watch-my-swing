@@ -133,7 +133,7 @@ actor ClipExchange {
         do {
             let partURL = try folder.url().appending(path: offer.id + ".part")
             try FileManager.default.createDirectory(at: try folder.url(), withIntermediateDirectories: true)
-            guard FileManager.default.createFile(atPath: partURL.path(), contents: nil) else {
+            guard FileManager.default.createFile(atPath: partURL.path(percentEncoded: false), contents: nil) else {
                 throw CocoaError(.fileWriteUnknown)
             }
             inbox[offer.id] = Incoming(offer: offer, partURL: partURL, have: 0)
@@ -161,7 +161,7 @@ actor ClipExchange {
                 return ClipExchangeResult(replies: [.clipWant(id: id, from: incoming.have)])
             }
             let url = try folder.url().appending(path: incoming.offer.name)
-            if FileManager.default.fileExists(atPath: url.path()) { try FileManager.default.removeItem(at: url) }
+            if FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) { try FileManager.default.removeItem(at: url) }
             try FileManager.default.moveItem(at: incoming.partURL, to: url)
             inbox[id] = nil
             finished.insert(id)

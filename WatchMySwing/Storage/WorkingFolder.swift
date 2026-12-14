@@ -35,7 +35,7 @@ struct WorkingFolder: Sendable {
     /// The swing clips in the folder, with their sizes; none when it doesn't exist yet.
     func clips() throws -> [(name: String, bytes: Int64)] {
         let folder = try url()
-        guard FileManager.default.fileExists(atPath: folder.path()) else { return [] }
+        guard FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) else { return [] }
         return try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])
             .filter { $0.pathExtension == "mov" }
             .map { ($0.lastPathComponent, Int64(try $0.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)) }
@@ -44,7 +44,7 @@ struct WorkingFolder: Sendable {
     /// Bytes used by the files in the folder; 0 when it doesn't exist yet (nothing saved).
     func bytesUsed() throws -> Int64 {
         let folder = try url()
-        guard FileManager.default.fileExists(atPath: folder.path()) else { return 0 }
+        guard FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) else { return 0 }
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])
         // Only files have a size; anything else (a folder) counts as nothing.
         return try files.reduce(0) { $0 + Int64(try $1.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) }
@@ -52,7 +52,7 @@ struct WorkingFolder: Sendable {
 
     func clear() throws {
         let folder = try url()
-        if FileManager.default.fileExists(atPath: folder.path()) {
+        if FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) {
             try FileManager.default.removeItem(at: folder)
         }
     }

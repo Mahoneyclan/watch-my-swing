@@ -17,16 +17,18 @@ struct UprightAngleTests {
         #expect(UprightAngle.clipAngle(for: turn) == expected)
     }
 
-    /// The owner's iPad Air (M2), landscape with its top to the left, front camera: clips saved with no
-    /// turn played upside down (13 Dec 2026). The iPhone's cameras and the iPad's back camera are unchanged.
+    /// The owner's iPad Air (M2) front camera sits on the long edge, so it turns the opposite way to the
+    /// device. Landscape, top to the left: clips saved with no turn played upside down (13 Dec 2026). Upright
+    /// in portrait: clips saved at 270 played upside down and the framing check couldn't find the golfer
+    /// (14 Dec 2026). The iPhone's cameras and the iPad's back camera are unchanged.
     @Test(arguments: [
-        (DeviceTurn.topLeft, 180.0), (.portrait, 270), (.topRight, 0), (.upsideDown, 90),
+        (DeviceTurn.topLeft, 180.0), (.portrait, 90), (.topRight, 0), (.upsideDown, 270),
     ])
     func theIPadFrontCameraIsTheOtherWayUp(turn: DeviceTurn, expected: Double) {
-        let offset = UprightAngle.cameraOffset(isPad: true, isFront: true)
-        #expect(UprightAngle.clipAngle(for: turn, cameraOffset: offset) == expected)
-        #expect(UprightAngle.cameraOffset(isPad: false, isFront: true) == 0)
-        #expect(UprightAngle.cameraOffset(isPad: true, isFront: false) == 0)
+        let mount = UprightAngle.mount(isPad: true, isFront: true)
+        #expect(UprightAngle.clipAngle(for: turn, mount: mount) == expected)
+        #expect(UprightAngle.mount(isPad: false, isFront: true) == .turnsWithDevice)
+        #expect(UprightAngle.mount(isPad: true, isFront: false) == .turnsWithDevice)
     }
 
     @Test func aDeviceLyingFlatHasNoUp() {

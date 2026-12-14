@@ -55,6 +55,39 @@ struct SessionModelTests {
         #expect(model.status == (handsMoved ? .captured(number: 1) : .listening))
     }
 
+    /// The device's own voice could sound like a strike: strikes heard here while it talks are ignored.
+    @Test func strikesHeardWhileTheDeviceTalksAreIgnored() async {
+        let speaker = FakeSpeaker()
+        let model = await talkingModel(speaker)
+        #expect(speaker.said == ["feet out of the picture"])
+
+        await model.handleSwing(at: 12)                       // Still talking: ignored.
+        #expect(model.status == .listening)
+        await model.handleSwing(at: 16)                       // Finished talking.
+        #expect(model.status == .heard)
+    }
+
+    /// Seen on the owner's devices (14 Dec 2026): the iPad, talking, dropped a swing the iPhone heard. The
+    /// device that heard it has already checked the golfer swung, so it's saved here too.
+    @Test func aStrikeTheOtherDeviceHeardIsSavedWhileThisOneTalks() async {
+        let model = await talkingModel(FakeSpeaker())
+        await model.otherDeviceCaptured(at: 12, kept: false)
+        #expect(model.status == .heard)
+    }
+
+    /// A session whose device has just started saying "feet out of the picture", at camera time 11.
+    private func talkingModel(_ speaker: FakeSpeaker) async -> SessionModel {
+        let model = SessionModel(club: .driver, camera: FakeCamera(), folder: folder, speaker: speaker,
+                                 thermalState: { .nominal })
+        model.speaksFraming = true
+        await model.start()
+        await model.handle(.mediaReached(10))
+        await model.handle(.framing(.feetOut))
+        await model.handle(.mediaReached(11))
+        await model.handle(.framing(.feetOut))
+        return model
+    }
+
     @Test func keptSwingIsNamedWithItsClubCameraAndKept() async throws {
         let camera = FakeCamera()
         let model = SessionModel(club: .wedge, side: .front, camera: camera, folder: folder, thermalState: { .nominal })
@@ -72,7 +105,7 @@ struct SessionModelTests {
         try Data([1]).write(to: earlier)
         let model = SessionModel(club: .driver, camera: FakeCamera(), folder: folder, thermalState: { .nominal })
         await model.start()
-        #expect(FileManager.default.fileExists(atPath: earlier.path()))
+        #expect(FileManager.default.fileExists(atPath: earlier.path(percentEncoded: false)))
     }
 
     /// Seen on the owner's iPad (13 Dec 2026): video stopped arriving, and three Keep That taps saved the same
@@ -166,6 +199,13 @@ struct SessionModelTests {
         #expect(model.status == .ended)
         #expect(try #require(model.failure).opensSettings)
     }
+}
+
+/// Stands in for the device's voice: records what would have been said.
+@MainActor
+final class FakeSpeaker: Speaker {
+    private(set) var said: [String] = []
+    func say(_ text: String) { said.append(text) }
 }
 
 /// Stands in for the camera: records what was asked of it and "saves" clips starting 0.1 s before the window.

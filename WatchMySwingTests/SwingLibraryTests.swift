@@ -51,7 +51,7 @@ struct SwingLibraryTests {
         let folder = try folder("survive")
         let store = try folder.url().deletingLastPathComponent().appending(path: "SwingLibraryTests-survive.store")
         // A store left by an earlier run may or may not be there.
-        for suffix in ["", "-shm", "-wal"] { try? FileManager.default.removeItem(at: URL(filePath: store.path() + suffix)) }
+        for suffix in ["", "-shm", "-wal"] { try? FileManager.default.removeItem(at: URL(filePath: store.path(percentEncoded: false) + suffix)) }
         let names = ["20261219-101500-driver-back-heard-1-A.mov", "20261219-101500-driver-back-heard-1-B.mov"]
         try write(names, in: folder)
         var filmed = try swing(names[0], in: folder, number: 1)
@@ -81,7 +81,7 @@ struct SwingLibraryTests {
         await library.start(movingFrom: old)
 
         #expect(library.problem == nil)
-        #expect(!FileManager.default.fileExists(atPath: try old.url().path()))
+        #expect(!FileManager.default.fileExists(atPath: try old.url().path(percentEncoded: false)))
         #expect(try new.clips().count == Self.clapTestNames.count)
         // The last session is the 7:10 pm one; the 5:24 pm swing 1 is a session of its own.
         #expect(library.lastSession.map(\.number) == Array(1...8))
@@ -107,6 +107,20 @@ struct SwingLibraryTests {
         try FileManager.default.removeItem(at: try folder.url().appending(path: name))
         await library.start(movingFrom: nil)
         #expect(library.lastSession.isEmpty)
+    }
+
+    /// Seen on both devices, 14 Dec 2026: "That swing couldn't be saved", with the error naming
+    /// ".../Application%20Support/Swings/...": the space in the folder's path was written as %20, so the clip
+    /// that had just been saved, and the folder itself, looked missing.
+    @Test func clipsInTheSwingsFolderAreFoundDespiteTheSpaceInItsPath() throws {
+        let folder = WorkingFolder(name: "SwingLibraryTests-space", place: .lasting)
+        try folder.clear()
+        #expect(try folder.url().path(percentEncoded: false).contains("Application Support"))
+        try Data([1, 2, 3]).write(to: try folder.url().appending(path: "20261219-101500-driver-back-heard-1-A.mov"))
+        #expect(try folder.clips().map(\.bytes) == [3])
+        #expect(try folder.bytesUsed() == 3)
+        try folder.clear()
+        #expect(try folder.clips().isEmpty)
     }
 
     @Test func swingsFolderIsLeftOutOfBackup() throws {

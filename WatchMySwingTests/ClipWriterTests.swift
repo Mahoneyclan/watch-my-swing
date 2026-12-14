@@ -49,7 +49,7 @@ struct ClipWriterTests {
         await #expect(throws: CameraError.self) {
             try await ClipWriter.write(video: video, audio: [], to: url, rotationAngle: 0)
         }
-        #expect(!FileManager.default.fileExists(atPath: url.path()))
+        #expect(!FileManager.default.fileExists(atPath: url.path(percentEncoded: false)))
     }
 
     /// Running out of storage is named as such, so the app can say so plainly (the writer wraps the

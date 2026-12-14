@@ -207,13 +207,13 @@ final class SwingLibrary {
     /// The old folder goes only once it's empty.
     @concurrent private static func move(from old: WorkingFolder, to new: WorkingFolder) async throws {
         let oldURL = try old.url()
-        guard FileManager.default.fileExists(atPath: oldURL.path()) else { return }
+        guard FileManager.default.fileExists(atPath: oldURL.path(percentEncoded: false)) else { return }
         let newURL = try new.url()
         try FileManager.default.createDirectory(at: newURL, withIntermediateDirectories: true)
-        for clip in try old.clips() where !FileManager.default.fileExists(atPath: newURL.appending(path: clip.name).path()) {
+        for clip in try old.clips() where !FileManager.default.fileExists(atPath: newURL.appending(path: clip.name).path(percentEncoded: false)) {
             try FileManager.default.moveItem(at: oldURL.appending(path: clip.name), to: newURL.appending(path: clip.name))
         }
-        if try FileManager.default.contentsOfDirectory(atPath: oldURL.path()).isEmpty {
+        if try FileManager.default.contentsOfDirectory(atPath: oldURL.path(percentEncoded: false)).isEmpty {
             try FileManager.default.removeItem(at: oldURL)
         }
     }

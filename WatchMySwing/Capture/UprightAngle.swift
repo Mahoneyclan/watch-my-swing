@@ -25,23 +25,34 @@ enum UprightAngle {
     }
 
     /// The turn to save in a clip, in degrees clockwise. Most cameras' raw picture is upright when the device
-    /// is held with its top to the left; `cameraOffset` is the extra turn for a camera fitted another way.
-    static func clipAngle(for turn: DeviceTurn, cameraOffset: Double = 0) -> Double {
+    /// is held with its top to the left, and turns with the device.
+    static func clipAngle(for turn: DeviceTurn, mount: CameraMount = .turnsWithDevice) -> Double {
         let angle: Double = switch turn {
         case .topLeft: 0
         case .portrait: 90
         case .topRight: 180
         case .upsideDown: 270
         }
-        return (angle + cameraOffset).truncatingRemainder(dividingBy: 360)
+        return switch mount {
+        case .turnsWithDevice: angle
+        case .turnsAgainstDevice: (540 - angle).truncatingRemainder(dividingBy: 360)
+        }
     }
 
-    /// The extra turn for a camera. An iPad's front camera sits on the long edge and its raw picture is the
-    /// other way up from the iPhone's: the owner's iPad Air (M2) front-camera clips of 13 Dec 2026, filmed
-    /// with the top to the left and no offset, played upside down, while the iPhone 17's were right.
-    static func cameraOffset(isPad: Bool, isFront: Bool) -> Double {
-        isPad && isFront ? 180 : 0
+    /// An iPad's front camera sits on the long edge and turns the opposite way to the device: on the owner's
+    /// iPad Air (M2) its clips played upside down both in landscape (13 Dec 2026) and, after a fixed
+    /// half-turn was added, in portrait (14 Dec 2026). The iPhone 17's cameras and the iPad's back camera
+    /// turn with the device.
+    static func mount(isPad: Bool, isFront: Bool) -> CameraMount {
+        isPad && isFront ? .turnsAgainstDevice : .turnsWithDevice
     }
+}
+
+/// How a camera's raw picture turns as the device turns.
+enum CameraMount: Sendable {
+    case turnsWithDevice
+    /// Upright at a half-turn with the device's top to the left, and turning the other way.
+    case turnsAgainstDevice
 }
 
 /// Reads the motion sensor ten times a second and keeps the last clear reading.
@@ -71,5 +82,5 @@ final class TiltReader: Sendable {
         }
     }
 
-    func clipAngle(cameraOffset: Double) -> Double { UprightAngle.clipAngle(for: turn, cameraOffset: cameraOffset) }
+    func clipAngle(mount: CameraMount) -> Double { UprightAngle.clipAngle(for: turn, mount: mount) }
 }

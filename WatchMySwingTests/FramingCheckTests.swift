@@ -40,6 +40,15 @@ struct FramingCheckTests {
         #expect(FramingCheck.advice(for: joints) == .feetOut)
     }
 
+    /// Seen on the owner's iPad (14 Dec 2026): sitting low and looking up, it cut off the golfer's head, and
+    /// kept saying "can't see you yet" while the rest of the body was in view.
+    @Test func aBodyWithItsHeadCutOffIsAskedToFitTheHeadIn() {
+        var joints = Self.centred
+        joints[.nose] = nil
+        joints[.neck] = nil
+        #expect(FramingCheck.advice(for: joints) == .headOut)
+    }
+
     @Test func nobodyInThePictureAsksForTheGolfer() {
         #expect(FramingCheck.advice(for: [:]) == .noGolfer)
     }

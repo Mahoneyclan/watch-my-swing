@@ -13,8 +13,8 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
     private var cameraInput: AVCaptureDeviceInput?
     /// Which way up the device is held, for saving clips that play upright.
     private let tilt = TiltReader()
-    /// The filming camera's own extra turn (see UprightAngle.cameraOffset).
-    private var cameraOffset = 0.0
+    /// How the filming camera's picture turns with the device (see UprightAngle.mount).
+    private var cameraMount = CameraMount.turnsWithDevice
     private var encoder: VideoEncoder?
     private var frameRate = FrameRateRule.normal
     private var video = DashcamBuffer<CMSampleBuffer>(keepSeconds: 8)
@@ -44,7 +44,7 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
         let isPad = await MainActor.run { UIDevice.current.userInterfaceIdiom == .pad }
         let actual: Double = try await onQueue {
             self.events = continuation
-            self.cameraOffset = UprightAngle.cameraOffset(isPad: isPad, isFront: side == .front)
+            self.cameraMount = UprightAngle.mount(isPad: isPad, isFront: side == .front)
             try self.configure(side)
             let actual = self.applyFrameRate(requested)
             self.session.startRunning()
@@ -66,11 +66,11 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
         let (frames, sounds, angle) = await onQueue {
             (self.video.entries(from: request.start, to: request.end).map { SampleBox(sample: $0.item) },
              self.audio.entries(from: request.start, to: request.end).map { SampleBox(sample: $0.item) },
-             self.tilt.clipAngle(cameraOffset: self.cameraOffset))
+             self.tilt.clipAngle(mount: self.cameraMount))
         }
         guard let first = frames.first else { throw CameraError.nothingFilmed }
         try await ClipWriter.write(video: frames.map(\.sample), audio: sounds.map(\.sample), to: url, rotationAngle: angle)
-        let size = try FileManager.default.attributesOfItem(atPath: url.path())[.size] as? Int64
+        let size = try FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false))[.size] as? Int64
         return SavedClip(url: url, startTime: first.sample.presentationTimeStamp.seconds, bytes: size ?? 0)
     }
 
@@ -198,7 +198,7 @@ final class CameraRecorder: NSObject, SwingCamera, @unchecked Sendable {
     }
 
     private func checkVideoIsArriving() {
-        framingAngle = tilt.clipAngle(cameraOffset: cameraOffset)
+        framingAngle = tilt.clipAngle(mount: cameraMount)
         let silentFor = Double(DispatchTime.now().uptimeNanoseconds - lastFrameArrival) / 1e9
         guard silentFor > 1.5, !isStalled else { return }
         isStalled = true

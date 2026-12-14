@@ -30,6 +30,9 @@ final class SessionModel {
     /// Whether each saved swing plays straight away. The owner's setting, off unless turned on (14 Dec 2026).
     var replaysSwings = false
     static let replaysSwingsKey = "replaysSwings"
+    /// Whether framing advice is spoken. The owner's setting, on unless turned off (14 Dec 2026).
+    var speaksFraming = false
+    static let speaksFramingKey = "speaksFraming"
     private(set) var frameRate: Double?
     private(set) var failure: Failure?
     private(set) var side: CameraSide
@@ -60,12 +63,18 @@ final class SessionModel {
     @ObservationIgnored private var flow = SessionFlow()
     @ObservationIgnored private var motion = SwingMotion()
     @ObservationIgnored private var latestMedia: Double?
+    @ObservationIgnored private var voice = FramingVoice()
+    @ObservationIgnored private let speaker: any Speaker
+    /// While this device is talking (camera clock), a strike sound could be its own voice.
+    @ObservationIgnored private var talkingUntil = -Double.infinity
     private var targetFrameRate = FrameRateRule.normal
     @ObservationIgnored private var eventTask: Task<Void, Never>?
 
     init(club: ClubGroup, side: CameraSide = .back, camera: any SwingCamera, folder: WorkingFolder = .session,
+         speaker: any Speaker = SystemSpeaker(),
          thermalState: @escaping @MainActor () -> ProcessInfo.ThermalState = { ProcessInfo.processInfo.thermalState }) {
         self.club = club
+        self.speaker = speaker
         self.side = side
         self.camera = camera
         self.folder = folder
@@ -139,8 +148,9 @@ final class SessionModel {
         case .started(let rate):
             frameRate = rate
         case .impact(let time):
-            // A sound without the golfer seen swinging came from somewhere else (the next bay, say).
-            guard motion.sawSwing(before: time), flow.impactHeard(at: time) else { return }
+            // A sound without the golfer seen swinging came from somewhere else (the next bay, say), or was
+            // this device talking.
+            guard time > talkingUntil, motion.sawSwing(before: time), flow.impactHeard(at: time) else { return }
             onCapture?(time, false)
             if replay == nil && status != .interrupted { status = .heard }
         case .mediaReached(let time):
@@ -154,6 +164,7 @@ final class SessionModel {
             status = .listening
         case .framing(let advice):
             framing = advice
+            speak(advice)
         case .hands(let sighting):
             motion.add(sighting)
         case .failed(let details):
@@ -250,6 +261,14 @@ final class SessionModel {
             }
             failure = Failure(message: message, details: String(describing: error))
         }
+    }
+
+    /// Only while waiting for a swing: mid-swing the body moves and the advice would flicker.
+    private func speak(_ advice: FramingAdvice) {
+        guard speaksFraming, status == .listening, replay == nil, let latestMedia,
+              let phrase = voice.heard(advice, at: latestMedia) else { return }
+        speaker.say(phrase)
+        talkingUntil = latestMedia + FramingVoice.seconds(toSay: phrase)
     }
 
     private func checkHeat() {

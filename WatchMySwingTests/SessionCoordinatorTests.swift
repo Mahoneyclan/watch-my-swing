@@ -289,7 +289,7 @@ struct SessionCoordinatorTests {
         try await pair.iPad.deleteSwings([gone])
         #expect(iPad.swings == [kept])
         #expect(pair.iPad.library.lastSession.map(\.url) == [kept.url])
-        let fileThere = { (url: URL?) in url.map { FileManager.default.fileExists(atPath: $0.path()) } }
+        let fileThere = { (url: URL?) in url.map { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) } }
         #expect(fileThere(gone.url) == false && fileThere(gone.otherAngle?.url) == false)
         #expect(fileThere(kept.url) == true && fileThere(kept.otherAngle?.url) == true)
         #expect(iPhone.swings.count == 2)

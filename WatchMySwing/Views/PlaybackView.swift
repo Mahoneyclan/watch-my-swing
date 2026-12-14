@@ -1,11 +1,10 @@
-// Main screen: the clips side by side (iPad) or stacked (iPhone), how they were lined up, and the controls.
+// Main screen: the clips side by side (on every device: the owner's choice, 14 Dec 2026), how they were
+// lined up, and the controls.
 import SwiftUI
 
 struct PlaybackView: View {
     @Bindable var model: PlaybackModel
     let onClose: () -> Void
-
-    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         VStack(spacing: 12) {
@@ -29,8 +28,7 @@ struct PlaybackView: View {
     }
 
     private var videos: some View {
-        let layout = sizeClass == .regular ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 6))
-        return layout {
+        HStack(spacing: 6) {
             ForEach(model.players.indices, id: \.self) { index in
                 PlayerLayerView(player: model.players[index], framing: model.framings[index])
                     .background(.black)

@@ -32,12 +32,12 @@ enum FramingCheck {
 
     static func advice(for joints: [BodyJoint: PoseJoint]) -> FramingAdvice {
         let seen = joints.filter { $0.value.confidence >= minConfidence }
-        guard seen.count >= 6, seen[.neck] != nil || seen[.nose] != nil else { return .noGolfer }
+        guard seen.count >= 6 else { return .noGolfer }
         let ankles = [seen[.leftAnkle], seen[.rightAnkle]].compactMap { $0 }
         // Two feet are needed: a missing ankle usually means that foot is out of the picture.
         if ankles.count < 2 || ankles.contains(where: { $0.y < floorMargin }) { return .feetOut }
-        let head = seen[.nose] ?? seen[.neck]
-        if let head, head.y > 1 - edgeMargin * 2 { return .headOut }
+        // A body seen without its head: the head is out of the picture (a low camera looking up).
+        guard let head = seen[.nose] ?? seen[.neck], head.y <= 1 - edgeMargin * 2 else { return .headOut }
         if seen.values.contains(where: { $0.x < edgeMargin }) { return .nearLeftEdge }
         if seen.values.contains(where: { $0.x > 1 - edgeMargin }) { return .nearRightEdge }
         return .ok
