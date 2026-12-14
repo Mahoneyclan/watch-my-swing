@@ -281,12 +281,12 @@ struct SessionCoordinatorTests {
         let gone = try #require(iPad.swings.first)
         let kept = try #require(iPad.swings.last)
 
-        try await pair.iPad.deleteSwings([gone.id])        // Not while filming.
+        try await pair.iPad.deleteSwings([gone])        // Not while filming.
         #expect(iPad.swings.count == 2)
 
         await iPad.end()
         pair.iPad.endHere()
-        try await pair.iPad.deleteSwings([gone.id])
+        try await pair.iPad.deleteSwings([gone])
         #expect(iPad.swings == [kept])
         #expect(pair.iPad.library.lastSession.map(\.url) == [kept.url])
         let fileThere = { (url: URL?) in url.map { FileManager.default.fileExists(atPath: $0.path()) } }

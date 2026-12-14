@@ -86,7 +86,9 @@ struct SwingLibraryTests {
         // The last session is the 7:10 pm one; the 5:24 pm swing 1 is a session of its own.
         #expect(library.lastSession.map(\.number) == Array(1...8))
         #expect(library.lastSession.allSatisfy { $0.otherAngle != nil && $0.club == .testClap && !$0.kept })
-        #expect(Set(library.lastSession.map(\.id)).count == 8)
+        // Every session for the Swings screen, newest first, each swing told apart from all the others.
+        #expect(library.sessions.map(\.swings.count) == [8, 1])
+        #expect(Set(library.sessions.flatMap(\.swings).map(\.id)).count == 9)
 
         await library.start(movingFrom: old)       // Again, as at the next launch: nothing changes.
         #expect(library.lastSession.map(\.number) == Array(1...8))

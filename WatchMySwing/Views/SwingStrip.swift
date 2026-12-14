@@ -16,7 +16,7 @@ struct SwingStrip: View {
                         Button { tap(swing) } label: { tile(for: swing) }
                             .buttonStyle(.plain)
                             .id(swing.id)
-                            .accessibilityLabel(accessibilityText(for: swing))
+                            .accessibilityLabel(swing.spokenSummary)
                             .accessibilityAddTraits(isTicked(swing) ? .isSelected : [])
                     }
                 }
@@ -53,21 +53,23 @@ struct SwingStrip: View {
                 }
             }
             Text(swing.club.label).font(.caption)
-            Text(details(for: swing)).font(.caption2).foregroundStyle(.secondary)
+            Text(swing.details).font(.caption2).foregroundStyle(.secondary)
         }
         .frame(minWidth: 96, minHeight: 44, alignment: .leading)
         .padding(10)
         .background(.regularMaterial, in: .rect(cornerRadius: 10))
     }
+}
 
-    private func details(for swing: CapturedSwing) -> String {
-        let size = swing.bytes.formatted(.byteCount(style: .file))
-        let angles = swing.otherAngle == nil ? "" : "2 angles · "
-        return angles + (swing.kept ? "Kept · \(size)" : size)
+/// How a swing is described in lists, so every screen says the same.
+extension CapturedSwing {
+    var details: String {
+        let size = bytes.formatted(.byteCount(style: .file))
+        let angles = otherAngle == nil ? "" : "2 angles · "
+        return angles + (kept ? "Kept · \(size)" : size)
     }
 
-    private func accessibilityText(for swing: CapturedSwing) -> String {
-        "Swing \(swing.number), \(swing.club.label)" + (swing.kept ? ", kept by hand" : "")
-            + (swing.otherAngle == nil ? "" : ", both angles")
+    var spokenSummary: String {
+        "Swing \(number), \(club.label)" + (kept ? ", kept by hand" : "") + (otherAngle == nil ? "" : ", both angles")
     }
 }

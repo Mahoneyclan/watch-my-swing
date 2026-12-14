@@ -1,4 +1,4 @@
-// The first screen: start a filming session, watch or delete the last session's swings, choose videos from Photos, or open Settings.
+// The first screen: start a filming session, watch or delete the last session's swings, open all swings, choose videos from Photos, or open Settings.
 import SwiftUI
 
 struct HomeView: View {
@@ -77,6 +77,14 @@ struct HomeView: View {
                     }
                 }
 
+                NavigationLink {
+                    SwingsView(coordinator: swingStorage)
+                } label: {
+                    Label("All Swings", systemImage: "film.stack")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                .padding(.horizontal)
+
                 ImportView(onLoaded: onLoaded)
             }
         }
@@ -131,7 +139,7 @@ struct HomeView: View {
         guard let ids = chosen else { return }
         chosen = nil
         do {
-            try await swingStorage.deleteSwings(ids)
+            try await swingStorage.deleteSwings(lastSession.filter { ids.contains($0.id) })
         } catch {
             deleteFailure = String(describing: error)
         }

@@ -5,11 +5,20 @@ import Foundation
 import Observation
 import SwiftData
 
+/// One filming session's saved swings.
+struct SavedSession: Identifiable, Equatable {
+    let id: String
+    let startedAt: Date
+    let swings: [CapturedSwing]
+}
+
 @MainActor
 @Observable
 final class SwingLibrary {
-    /// The most recent session's swings, oldest first.
-    private(set) var lastSession: [CapturedSwing] = []
+    /// Every saved session, newest first; each one's swings in the order they were filmed.
+    private(set) var sessions: [SavedSession] = []
+    /// The most recent session's swings.
+    var lastSession: [CapturedSwing] { sessions.first?.swings ?? [] }
     /// Set when the records couldn't be read or saved; the swings' clips are still on the device.
     private(set) var problem: String?
 
@@ -131,13 +140,30 @@ final class SwingLibrary {
 
     private func reload() {
         do {
-            var newest = FetchDescriptor<SavedSwing>(sortBy: [SortDescriptor(\.savedAt, order: .reverse)])
-            newest.fetchLimit = 1
-            guard let session = try context.fetch(newest).first?.sessionID else { return lastSession = [] }
-            let swings = FetchDescriptor<SavedSwing>(predicate: #Predicate { $0.sessionID == session },
-                                                     sortBy: [SortDescriptor(\.number), SortDescriptor(\.savedAt)])
+            let all = try context.fetch(FetchDescriptor<SavedSwing>(
+                sortBy: [SortDescriptor(\.savedAt, order: .reverse), SortDescriptor(\.number, order: .reverse)]))
             let base = try folder.url()
-            lastSession = try context.fetch(swings).enumerated().compactMap { Self.swing(from: $1, id: $0, in: base) }
+            // Sessions in the order of their newest swing.
+            var groups: [[SavedSwing]] = []
+            var place: [String: Int] = [:]
+            for record in all {
+                if let index = place[record.sessionID] {
+                    groups[index].append(record)
+                } else {
+                    place[record.sessionID] = groups.count
+                    groups.append([record])
+                }
+            }
+            var nextID = 0   // Unique across every session, so lists and choosing swings never mix two up.
+            sessions = groups.compactMap { group in
+                let records = group.sorted { ($0.number, $0.savedAt) < ($1.number, $1.savedAt) }
+                let swings = records.compactMap { record in
+                    defer { nextID += 1 }
+                    return Self.swing(from: record, id: nextID, in: base)
+                }
+                guard let first = records.first, !swings.isEmpty else { return nil }
+                return SavedSession(id: first.sessionID, startedAt: first.savedAt, swings: swings)
+            }
         } catch {
             problem = "Saved swings couldn't be listed. " + String(describing: error)
         }

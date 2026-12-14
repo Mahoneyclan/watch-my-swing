@@ -67,12 +67,12 @@ final class SessionCoordinator {
 
     /// Deletes the chosen swings, both angles of each, from this device (the other device keeps its own).
     /// Not while filming: a clip could still be being saved or sent.
-    func deleteSwings(_ ids: Set<Int>) async throws {
+    func deleteSwings(_ swings: [CapturedSwing]) async throws {
         guard !isFilming else { return }
-        for swing in lastSession where ids.contains(swing.id) {
+        for swing in swings {
             try await Self.remove([swing.url] + [swing.otherAngle?.url].compactMap { $0 })
             // One at a time, so the list never shows a swing whose file is gone.
-            session?.forget([swing.id])
+            session?.forget([swing.url])
             library.remove([swing])
         }
     }

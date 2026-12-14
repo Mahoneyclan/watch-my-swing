@@ -206,8 +206,8 @@ final class SessionModel {
     }
 
     /// Takes deleted swings off the list; their files are already gone.
-    func forget(_ ids: Set<Int>) {
-        swings.removeAll { ids.contains($0.id) }
+    func forget(_ clips: Set<URL>) {
+        swings.removeAll { clips.contains($0.url) }
     }
 
     func replayFinished() {
