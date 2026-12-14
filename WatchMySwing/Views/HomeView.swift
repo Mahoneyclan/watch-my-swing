@@ -54,6 +54,12 @@ struct HomeView: View {
                 LinkStatusRow(link: link) { showingLink = true }
                     .padding(.horizontal)
 
+                if let problem = swingStorage.library.problem {
+                    FailureView(message: "Saved swing details had a problem. Your clips are still on this device.",
+                                details: problem)
+                        .padding(.horizontal)
+                }
+
                 if !lastSession.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         lastSessionHeader

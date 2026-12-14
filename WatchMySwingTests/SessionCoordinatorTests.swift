@@ -27,8 +27,12 @@ struct SessionCoordinatorTests {
         let iPhoneModel = LinkModel(role: .joiner, name: "iPhone", transport: iPhoneLink,
                                     store: MemoryPairStore(device), clips: ClipExchange(folder: iPhoneFolder),
                                     now: { 1_100 })
-        let pair = Pair(iPad: SessionCoordinator(link: iPadModel, folder: iPadFolder, makeCamera: { FakeCamera() }),
-                        iPhone: SessionCoordinator(link: iPhoneModel, folder: iPhoneFolder, makeCamera: { FakeCamera() }),
+        let pair = Pair(iPad: SessionCoordinator(link: iPadModel,
+                                                 library: SwingLibrary(container: SwingLibrary.inMemory(), folder: iPadFolder),
+                                                 folder: iPadFolder, makeCamera: { FakeCamera() }),
+                        iPhone: SessionCoordinator(link: iPhoneModel,
+                                                   library: SwingLibrary(container: SwingLibrary.inMemory(), folder: iPhoneFolder),
+                                                   folder: iPhoneFolder, makeCamera: { FakeCamera() }),
                         iPadLink: iPadLink, iPhoneLink: iPhoneLink)
         connect(pair)
         return pair
@@ -284,6 +288,7 @@ struct SessionCoordinatorTests {
         pair.iPad.endHere()
         try await pair.iPad.deleteSwings([gone.id])
         #expect(iPad.swings == [kept])
+        #expect(pair.iPad.library.lastSession.map(\.url) == [kept.url])
         let fileThere = { (url: URL?) in url.map { FileManager.default.fileExists(atPath: $0.path()) } }
         #expect(fileThere(gone.url) == false && fileThere(gone.otherAngle?.url) == false)
         #expect(fileThere(kept.url) == true && fileThere(kept.otherAngle?.url) == true)

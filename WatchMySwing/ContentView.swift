@@ -7,6 +7,7 @@ struct ContentView: View {
     @State private var coordinator = SessionCoordinator(
         link: LinkModel(role: UIDevice.current.userInterfaceIdiom == .pad ? .host : .joiner,
                         name: UIDevice.current.model, transport: NetworkLink(), store: KeychainPairStore()),
+        library: SwingLibrary.onDevice(),
         makeCamera: { CameraRecorder() })
     @Environment(\.scenePhase) private var scenePhase
 
@@ -18,13 +19,14 @@ struct ContentView: View {
                     self.playback = nil
                 }
             } else {
-                HomeView(link: coordinator.link, lastSession: coordinator.session?.swings ?? [],
+                HomeView(link: coordinator.link, lastSession: coordinator.lastSession,
                          onStartSession: startSession, swingStorage: coordinator) { swing in
                     playback = PlaybackModel(swing: swing)
                 }
                 .navigationTitle("WatchMySwing")
             }
         }
+        .task { await coordinator.library.start() }
         .onChange(of: scenePhase, initial: true) {
             if scenePhase == .active { coordinator.link.connect() }
         }

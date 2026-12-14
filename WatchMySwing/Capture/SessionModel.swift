@@ -3,34 +3,6 @@
 import Foundation
 import Observation
 
-struct CapturedSwing: Identifiable, Sendable, Equatable {
-    let id: Int
-    let number: Int
-    let url: URL
-    let club: ClubGroup
-    /// Seconds into the clip where the crack was heard; nil if kept by hand.
-    let impactInClip: Double?
-    let bytes: Int64
-    /// The swing's time on this device's camera clock: the crack, or when Keep That was tapped. Matches the
-    /// other device's clip of the same swing.
-    let moment: Double
-    /// The same moment, as seconds into the clip.
-    let momentInClip: Double
-    /// The other device's clip of this swing, once it has arrived.
-    var otherAngle: OtherAngle?
-
-    struct OtherAngle: Sendable, Equatable {
-        let url: URL
-        let momentInClip: Double
-    }
-
-    func load() async throws -> LoadedSwing {
-        guard let otherAngle else { return try await SwingLoader().load([url]) { _ in } }
-        return try await SwingLoader().load([url, otherAngle.url],
-                                            knownOffset: otherAngle.momentInClip - momentInClip) { _ in }
-    }
-}
-
 @MainActor
 @Observable
 final class SessionModel {
@@ -72,6 +44,8 @@ final class SessionModel {
     @ObservationIgnored var onCapture: (@MainActor (_ time: Double, _ kept: Bool) -> Void)?
     /// Called when a swing's clip is saved here, so it can be sent to the other device.
     @ObservationIgnored var onSaved: (@MainActor (CapturedSwing) -> Void)?
+    /// Called when the other device's clip of a swing has been matched to it.
+    @ObservationIgnored var onOtherAngle: (@MainActor (CapturedSwing) -> Void)?
     /// Clips from the other device that arrived before the matching swing was saved here.
     @ObservationIgnored private var unmatched: [(moment: Double, angle: CapturedSwing.OtherAngle)] = []
     /// The same swing's moment on the two devices differs by the clock reading and the two reports'
@@ -221,14 +195,13 @@ final class SessionModel {
     }
 
     private func attach(_ angle: CapturedSwing.OtherAngle, at moment: Double) -> Bool {
-        let near = swings.indices.filter {
-            swings[$0].otherAngle == nil && abs(swings[$0].moment - moment) < Self.sameSwingSeconds
-        }
-        guard let index = near.min(by: { abs(swings[$0].moment - moment) < abs(swings[$1].moment - moment) }) else {
-            return false
-        }
+        // Every swing filmed in this session has a moment; only rebuilt ones don't.
+        let gaps = swings.indices.compactMap { i in swings[i].moment.map { (index: i, gap: abs($0 - moment)) } }
+            .filter { swings[$0.index].otherAngle == nil && $0.gap < Self.sameSwingSeconds }
+        guard let index = gaps.min(by: { $0.gap < $1.gap })?.index else { return false }
         swings[index].otherAngle = angle
         if replay?.id == swings[index].id { replay = swings[index] }
+        onOtherAngle?(swings[index])
         return true
     }
 
@@ -259,7 +232,8 @@ final class SessionModel {
                                          extension: "mov")
             let clip = try await camera.saveClip(request, to: url)
             let moment = request.impact ?? request.end
-            let swing = CapturedSwing(id: request.id, number: swings.count + 1, url: clip.url, club: club,
+            let swing = CapturedSwing(id: request.id, number: swings.count + 1, url: clip.url, club: club, side: side,
+                                      kept: request.impact == nil,
                                       impactInClip: request.impact.map { $0 - clip.startTime }, bytes: clip.bytes,
                                       moment: moment, momentInClip: moment - clip.startTime)
             swings.append(swing)

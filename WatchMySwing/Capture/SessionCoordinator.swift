@@ -8,6 +8,7 @@ import Observation
 @Observable
 final class SessionCoordinator {
     let link: LinkModel
+    let library: SwingLibrary
     private(set) var session: SessionModel?
     /// True while the filming screen should be showing.
     var isFilming = false
@@ -15,8 +16,10 @@ final class SessionCoordinator {
     @ObservationIgnored private let makeCamera: @MainActor () -> any SwingCamera
     @ObservationIgnored private let folder: WorkingFolder
 
-    init(link: LinkModel, folder: WorkingFolder = .session, makeCamera: @escaping @MainActor () -> any SwingCamera) {
+    init(link: LinkModel, library: SwingLibrary, folder: WorkingFolder = .session,
+         makeCamera: @escaping @MainActor () -> any SwingCamera) {
         self.link = link
+        self.library = library
         self.folder = folder
         self.makeCamera = makeCamera
         link.onSharedChange = { [weak self] shared in self?.apply(shared) }
@@ -53,16 +56,24 @@ final class SessionCoordinator {
         guard !isFilming else { return }
         await link.forgetClips()
         try await Self.clear(folder)
+        library.removeAll()
         session = nil
+    }
+
+    /// This session's swings, or after a restart the last session's from the saved records.
+    var lastSession: [CapturedSwing] {
+        session?.swings ?? library.lastSession
     }
 
     /// Deletes the chosen swings, both angles of each, from this device (the other device keeps its own).
     /// Not while filming: a clip could still be being saved or sent.
     func deleteSwings(_ ids: Set<Int>) async throws {
-        guard !isFilming, let session else { return }
-        for swing in session.swings where ids.contains(swing.id) {
+        guard !isFilming else { return }
+        for swing in lastSession where ids.contains(swing.id) {
             try await Self.remove([swing.url] + [swing.otherAngle?.url].compactMap { $0 })
-            session.forget([swing.id])   // One at a time, so the list never shows a swing whose file is gone.
+            // One at a time, so the list never shows a swing whose file is gone.
+            session?.forget([swing.id])
+            library.remove([swing])
         }
     }
 
@@ -103,6 +114,7 @@ final class SessionCoordinator {
             return
         }
         let model = SessionModel(club: shared.club, side: shared.side, camera: makeCamera(), folder: folder)
+        let sessionID = UUID().uuidString
         model.onSettingsChange = { [weak self] club, side in
             self?.link.change {
                 $0.club = club
@@ -111,9 +123,12 @@ final class SessionCoordinator {
         }
         model.onCapture = { [weak self] time, kept in self?.link.sendCapture(at: time, kept: kept) }
         model.onSaved = { [weak self] swing in
-            guard self?.link.paired != nil else { return }
-            self?.link.sendClip(swing.url, moment: swing.moment, momentInClip: swing.momentInClip)
+            self?.library.add(swing, session: sessionID)
+            // Swings filmed here always have their clock reading.
+            guard self?.link.paired != nil, let moment = swing.moment, let momentInClip = swing.momentInClip else { return }
+            self?.link.sendClip(swing.url, moment: moment, momentInClip: momentInClip)
         }
+        model.onOtherAngle = { [weak self] swing in self?.library.otherAngleArrived(for: swing) }
         session = model
         isFilming = true
     }
