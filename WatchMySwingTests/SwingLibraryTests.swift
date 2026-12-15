@@ -10,24 +10,24 @@ struct SwingLibraryTests {
     /// The owner's clap-test clips as they were on the iPad, 14 Dec 2026: two sessions, every swing with
     /// both angles (this device's clip and the other device's share a name up to the UUID).
     static let clapTestNames = [
-        "20261214-172429-testClap-front-heard-1-0796614E-3FA1-4E52-BB74-3CB035D649B0.mov",
-        "20261214-172429-testClap-front-heard-1-8B8AC933-B0FF-40BC-96E0-F93B8E94AA9C.mov",
-        "20261214-191044-testClap-front-heard-1-B1B7113E-832E-4189-A0E6-AA3685F2FAB7.mov",
-        "20261214-191044-testClap-front-heard-1-FF149744-09DD-4EEA-A21B-44922CB4ADEA.mov",
-        "20261214-191054-testClap-front-heard-2-26A0B6AA-0E36-4EDB-99C7-1DBFC9D19624.mov",
-        "20261214-191054-testClap-front-heard-2-7EC3475B-BB5C-4D88-83B8-50A734839187.mov",
-        "20261214-191104-testClap-front-heard-3-D0C10211-81D2-4922-BCC8-ABC4D603059B.mov",
-        "20261214-191104-testClap-front-heard-3-FEF89D8F-527E-4077-8515-AC0BB483286D.mov",
-        "20261214-191111-testClap-front-heard-4-4CED49E9-A41B-4E8D-8EAE-07F13997B6C5.mov",
-        "20261214-191111-testClap-front-heard-4-C183AB1D-AFFB-46C6-A2A4-DE72F640E115.mov",
-        "20261214-191112-testClap-front-heard-5-08A4FAD8-A912-4A35-8C96-2EEC87203463.mov",
-        "20261214-191112-testClap-front-heard-5-663B2815-DF7B-4DED-80D1-2E793AFC14C0.mov",
-        "20261214-191118-testClap-front-heard-6-79BF53A4-A652-494E-804B-12FFA51348CE.mov",
-        "20261214-191118-testClap-front-heard-6-D457DFB8-4E88-45A6-9E54-AB37E04EA032.mov",
-        "20261214-191141-testClap-front-heard-7-09C5174F-6E08-41D6-AB8B-0529025087B3.mov",
-        "20261214-191141-testClap-front-heard-7-E2A2E67C-FC59-457A-884B-6A2A4F7839EE.mov",
-        "20261214-191154-testClap-front-heard-8-4AA93902-B6E5-49BF-9C32-CBD2D38E5092.mov",
-        "20261214-191154-testClap-front-heard-8-B601E2AE-7E7D-4E8A-BA8F-9A68B98710C9.mov",
+        "20261214-172429-driver-front-heard-1-0796614E-3FA1-4E52-BB74-3CB035D649B0.mov",
+        "20261214-172429-driver-front-heard-1-8B8AC933-B0FF-40BC-96E0-F93B8E94AA9C.mov",
+        "20261214-191044-driver-front-heard-1-B1B7113E-832E-4189-A0E6-AA3685F2FAB7.mov",
+        "20261214-191044-driver-front-heard-1-FF149744-09DD-4EEA-A21B-44922CB4ADEA.mov",
+        "20261214-191054-driver-front-heard-2-26A0B6AA-0E36-4EDB-99C7-1DBFC9D19624.mov",
+        "20261214-191054-driver-front-heard-2-7EC3475B-BB5C-4D88-83B8-50A734839187.mov",
+        "20261214-191104-driver-front-heard-3-D0C10211-81D2-4922-BCC8-ABC4D603059B.mov",
+        "20261214-191104-driver-front-heard-3-FEF89D8F-527E-4077-8515-AC0BB483286D.mov",
+        "20261214-191111-driver-front-heard-4-4CED49E9-A41B-4E8D-8EAE-07F13997B6C5.mov",
+        "20261214-191111-driver-front-heard-4-C183AB1D-AFFB-46C6-A2A4-DE72F640E115.mov",
+        "20261214-191112-driver-front-heard-5-08A4FAD8-A912-4A35-8C96-2EEC87203463.mov",
+        "20261214-191112-driver-front-heard-5-663B2815-DF7B-4DED-80D1-2E793AFC14C0.mov",
+        "20261214-191118-driver-front-heard-6-79BF53A4-A652-494E-804B-12FFA51348CE.mov",
+        "20261214-191118-driver-front-heard-6-D457DFB8-4E88-45A6-9E54-AB37E04EA032.mov",
+        "20261214-191141-driver-front-heard-7-09C5174F-6E08-41D6-AB8B-0529025087B3.mov",
+        "20261214-191141-driver-front-heard-7-E2A2E67C-FC59-457A-884B-6A2A4F7839EE.mov",
+        "20261214-191154-driver-front-heard-8-4AA93902-B6E5-49BF-9C32-CBD2D38E5092.mov",
+        "20261214-191154-driver-front-heard-8-B601E2AE-7E7D-4E8A-BA8F-9A68B98710C9.mov",
     ]
 
     private func folder(_ name: String) throws -> WorkingFolder {
@@ -90,7 +90,7 @@ struct SwingLibraryTests {
         #expect(try new.clips().count == Self.clapTestNames.count)
         // The last session is the 7:10 pm one; the 5:24 pm swing 1 is a session of its own.
         #expect(library.lastSession.map(\.number) == Array(1...8))
-        #expect(library.lastSession.allSatisfy { $0.otherAngle != nil && $0.club == .testClap && !$0.kept })
+        #expect(library.lastSession.allSatisfy { $0.otherAngle != nil && $0.club == .driver && !$0.kept })
         // Every session for the Swings screen, newest first, each swing told apart from all the others.
         #expect(library.sessions.map(\.swings.count) == [8, 1])
         #expect(Set(library.sessions.flatMap(\.swings).map(\.id)).count == 9)
@@ -134,7 +134,7 @@ struct SwingLibraryTests {
     /// version: nothing lost, the new fields unknown.
     @Test func recordsFromTheFirstReleaseOpenWithTheCurrentVersion() async throws {
         let folder = try folder("migrate")
-        let name = "20261214-191154-testClap-front-heard-8-A.mov"
+        let name = "20261214-191154-driver-front-heard-8-A.mov"
         try write([name], in: folder)
         let store = try folder.url().deletingLastPathComponent().appending(path: "SwingLibraryTests-migrate.store")
         // A store left by an earlier run may or may not be there.
@@ -142,7 +142,7 @@ struct SwingLibraryTests {
         do {
             let first = try ModelContainer(for: SwingSchemaV1.SavedSwing.self, configurations: ModelConfiguration(url: store))
             let context = ModelContext(first)
-            let old = SwingSchemaV1.SavedSwing(fileName: name, sessionID: "s1", savedAt: .now, clubRawValue: "testClap",
+            let old = SwingSchemaV1.SavedSwing(fileName: name, sessionID: "s1", savedAt: .now, clubRawValue: "driver",
                                                sideRawValue: "front", number: 8, kept: false, bytes: 3)
             old.impactInClip = 3.1
             context.insert(old)
@@ -153,8 +153,20 @@ struct SwingLibraryTests {
         await library.start(movingFrom: nil)
         let swing = try #require(library.lastSession.first)
         #expect(library.problem == nil)
-        #expect(swing.number == 8 && swing.club == .testClap && swing.impactInClip == 3.1)
+        #expect(swing.number == 8 && swing.club == .driver && swing.impactInClip == 3.1)
         #expect(swing.facts == SwingFacts())
+    }
+
+    /// TEST CLAP was removed (owner, 15 Dec 2026): swings saved with it are no longer listed, and don't stop
+    /// the rest loading. Their clips stay until Delete All.
+    @Test func swingsWithARemovedClubAreNotListed() async throws {
+        let folder = try folder("removed-club")
+        let names = ["20261214-191154-testClap-front-heard-8-A.mov", "20261215-090000-driver-back-heard-1-B.mov"]
+        try write(names, in: folder)
+        let library = SwingLibrary(container: SwingLibrary.inMemory(), folder: folder)
+        await library.start(movingFrom: nil)
+        #expect(library.sessions.flatMap(\.swings).map(\.url.lastPathComponent) == [names[1]])
+        #expect(library.problem == nil)
     }
 
     @Test func swingsFolderIsLeftOutOfBackup() throws {
