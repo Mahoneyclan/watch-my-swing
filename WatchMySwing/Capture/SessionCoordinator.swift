@@ -137,7 +137,10 @@ final class SessionCoordinator {
             guard self?.link.paired != nil, let moment = swing.moment, let momentInClip = swing.momentInClip else { return }
             self?.link.sendClip(swing.url, moment: moment, momentInClip: momentInClip)
         }
-        model.onOtherAngle = { [weak self] swing in self?.library.otherAngleArrived(for: swing) }
+        model.onOtherAngle = { [weak self] swing in
+            self?.library.otherAngleArrived(for: swing)
+            self?.analysis?.swingSaved(swing)   // Analysed again with both angles.
+        }
         session = model
         isFilming = true
     }

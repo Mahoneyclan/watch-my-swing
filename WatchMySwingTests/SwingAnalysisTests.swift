@@ -81,4 +81,23 @@ struct SwingAnalysisTests {
         await queue.runWaiting()
         #expect(try store.analysis(for: "a.mov", analyzer: "test-phases") == nil)
     }
+
+    /// Opening a swing on the review screen analyses it and shows the result; a stored result is reused
+    /// only if it was made by the current analyzer version; closing lets it go from memory.
+    @Test func openingASwingShowsItsAnalysis() async throws {
+        let poses = try TestData.poses("poses-driver-range-behind")
+        let store = try store()
+        let saved = swing("a")
+        let queue = AnalysisQueue(analyzer: PhaseAnalyzer(poses: poses), store: store) { $0 == "a.mov" ? saved : nil }
+
+        #expect(!queue.canAnalyse("imported.mov"))
+        queue.open("a.mov")
+        await queue.runWaiting()
+        #expect(queue.results["a.mov"]?.phases.count == 3)
+
+        queue.close("a.mov")
+        #expect(queue.results["a.mov"] == nil)
+        queue.open("a.mov")
+        #expect(queue.results["a.mov"]?.phases.count == 3)   // From the store, without analysing again.
+    }
 }

@@ -45,11 +45,7 @@ final class PlayerUIView: UIView {
             playerLayer.frame = bounds
             return
         }
-        // Scale the whole picture so the crop fills this view, then slide it so the crop is what shows.
-        let crop = framing.crop(for: bounds.size)
-        let scale = bounds.width / crop.width
         playerLayer.videoGravity = .resize
-        playerLayer.frame = CGRect(x: -crop.minX * scale, y: -crop.minY * scale,
-                                   width: framing.picture.width * scale, height: framing.picture.height * scale)
+        playerLayer.frame = framing.pictureRect(in: bounds.size)
     }
 }

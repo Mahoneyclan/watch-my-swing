@@ -48,6 +48,7 @@ account or subscription. Devices: iPhone 16 / iPad Air M1 or newer, iOS 26 or la
   worded from measured facts only). iPad: a panel down the right. iPhone: a pull-up card at the bottom
   showing the one-line summary, dragged up for the full list.
 - Built in slice 5 when there's something to show, not as empty placeholders now.
+- First part built 15 Dec 2026, before the range test: see `docs/plans/slice-5.md`.
 
 ## How it could fail overall (and the fallback)
 - Too big to finish: each slice works alone; slices 1-3 are the core two-angle app.

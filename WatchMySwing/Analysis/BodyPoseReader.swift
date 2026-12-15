@@ -5,16 +5,24 @@ import Vision
 
 protocol BodyPoseSource: Sendable {
     func poses(in url: URL, every interval: Double) async throws -> [PoseSample]
+    /// Only the part of the clip from `start` to `end` seconds (nil: to the end).
+    func poses(in url: URL, every interval: Double, from start: Double, until end: Double?) async throws -> [PoseSample]
+}
+
+extension BodyPoseSource {
+    /// For recorded poses: the whole clip's, trimmed.
+    func poses(in url: URL, every interval: Double, from start: Double, until end: Double?) async throws -> [PoseSample] {
+        try await poses(in: url, every: interval).filter { $0.time >= start && $0.time <= (end ?? .infinity) }
+    }
 }
 
 struct VisionBodyPoseReader: BodyPoseSource {
     func poses(in url: URL, every interval: Double) async throws -> [PoseSample] {
-        try await poses(in: url, every: interval, until: nil)
+        try await poses(in: url, every: interval, from: 0, until: nil)
     }
 
-    /// `until`: stop this many seconds into the clip (nil: the whole clip).
     @concurrent
-    func poses(in url: URL, every interval: Double, until limit: Double?) async throws -> [PoseSample] {
+    func poses(in url: URL, every interval: Double, from start: Double, until limit: Double?) async throws -> [PoseSample] {
         let asset = AVURLAsset(url: url)
         let duration = min(try await asset.load(.duration).seconds, limit ?? .infinity)
         let generator = AVAssetImageGenerator(asset: asset)
@@ -24,7 +32,7 @@ struct VisionBodyPoseReader: BodyPoseSource {
         generator.requestedTimeToleranceBefore = tolerance
         generator.requestedTimeToleranceAfter = tolerance
 
-        let times = stride(from: 0, to: duration, by: interval).map { CMTime(seconds: $0, preferredTimescale: 60_000) }
+        let times = stride(from: max(0, start), to: duration, by: interval).map { CMTime(seconds: $0, preferredTimescale: 60_000) }
         var result: [PoseSample] = []
         for await frame in generator.images(for: times) {
             try Task.checkCancellation()

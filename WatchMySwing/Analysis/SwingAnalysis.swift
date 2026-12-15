@@ -1,6 +1,5 @@
-// The seam for swing analysis (slice 5), empty for now: what an analyzer is given and what it returns.
-// No analyzer is installed yet, so nothing runs and nothing is shown (decision 2026-12-14: no placeholders).
-// Plan: docs/plans/analysis-ready.md.
+// The seam for swing analysis (slice 5): what an analyzer is given and what it returns.
+// The app's analyzer is BodyMeasures. Plans: docs/plans/analysis-ready.md, docs/plans/slice-5.md.
 import Foundation
 
 /// One clip of the swing and what was recorded about how it was filmed. The other device's clip has no
@@ -34,6 +33,25 @@ struct AnalysisInput: Sendable, Equatable {
 struct SwingAnalysis: Codable, Sendable, Equatable {
     var phases: [Phase]
     var measures: [Measure]
+    /// Body tracking for each clip, for drawing the tracking lines; nil from analyzers that don't keep it.
+    var tracks: [Track]? = nil
+
+    struct Track: Codable, Sendable, Equatable {
+        let fileName: String
+        let view: SwingView?
+        /// The upright picture's width ÷ height, to place the joints on the video.
+        let aspect: Double
+        /// Seconds in this clip's own timeline; nil if the swing wasn't found in it.
+        let phases: SwingPhases?
+        let poses: [PoseSample]
+
+        /// The tracked position nearest `time`, if one is close enough to draw.
+        func pose(at time: Double, within tolerance: Double = 1.0 / 30) -> PoseSample? {
+            guard let nearest = poses.min(by: { abs($0.time - time) < abs($1.time - time) }),
+                  abs(nearest.time - time) <= tolerance else { return nil }
+            return nearest
+        }
+    }
 
     /// Raw values are stored: never rename.
     enum PhaseName: String, Codable, Sendable {

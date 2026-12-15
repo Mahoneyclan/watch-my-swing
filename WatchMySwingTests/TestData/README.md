@@ -14,3 +14,8 @@ used with the owner's permission on 9 Dec 2026. No video or pictures are kept he
 
 Times in the JSON are in the original video's timeline. Impact sound in the original video: about 11.4985 s
 (read with AVFoundation).
+
+`poses-longiron-floor-angled.json`: body-joint positions every 1/60 s through a whole long-iron swing, 15 Dec
+2026, owner's iPhone on the ground at an angle (set as down-the-line), ultra-wide lens, outdoors. Impact
+(sound) at 3.064 s in the picture's timeline. Apple Vision body pose on the owner's clip (macOS scratch tool),
+saved in the app's `PoseSample` format. No video.

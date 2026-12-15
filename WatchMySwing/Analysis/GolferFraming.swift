@@ -54,6 +54,16 @@ struct GolferFraming: Sendable, Equatable {
         return CGRect(x: x, y: y, width: width, height: height)
     }
 
+    /// Where the whole picture goes in a view of `pane`'s size: scaled so the crop fills the view, then slid
+    /// so the crop is what shows. The tracking lines are drawn in the same place.
+    func pictureRect(in pane: CGSize) -> CGRect {
+        let crop = crop(for: pane)
+        guard crop.width > 0 else { return CGRect(origin: .zero, size: pane) }
+        let scale = pane.width / crop.width
+        return CGRect(x: -crop.minX * scale, y: -crop.minY * scale,
+                      width: picture.width * scale, height: picture.height * scale)
+    }
+
     /// Slides the crop to stay inside the picture where it fits; where it's bigger than the picture it
     /// stays where the golfer puts it.
     private static func fit(_ start: Double, length: Double, within total: Double) -> Double {
@@ -75,7 +85,7 @@ struct GolferFraming: Sendable, Equatable {
             guard let video = try await asset.loadTracks(withMediaType: .video).first else { return nil }
             let (size, turn) = try await video.load(.naturalSize, .preferredTransform)
             let upright = size.applying(turn)
-            let samples = try await poses.poses(in: url, every: 0.2, until: 1.0)
+            let samples = try await poses.poses(in: url, every: 0.2, from: 0, until: 1.0)
             return find(in: samples, picture: CGSize(width: abs(upright.width), height: abs(upright.height)))
         } catch {
             // Without a reading the view simply shows the whole picture, as it did before.
