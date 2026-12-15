@@ -35,6 +35,7 @@ struct ContentView: View {
         .environment(\.analysisQueue, analysisQueue)
         .onChange(of: scenePhase, initial: true) {
             if scenePhase == .active { coordinator.link.connect() }
+            analysisQueue?.appActiveChanged(scenePhase == .active)
         }
         .fullScreenCover(isPresented: $coordinator.isFilming) {
             if let session = coordinator.session {

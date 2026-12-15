@@ -27,6 +27,36 @@ private struct PhaseAnalyzer: SwingAnalyzer {
     }
 }
 
+/// Body tracking that fails the first time, like Apple's does when the app leaves the screen mid-analysis
+/// (Vision: "Unable to setup request"), and works after.
+private struct FailsOnce: SwingAnalyzer {
+    let name = "test-fails-once"
+    let version = 1
+    let calls = Calls()
+    /// Run just before the first failure: the app leaving the screen, or nothing (a real failure).
+    let beforeFailing: @Sendable @MainActor () -> Void
+
+    actor Calls {
+        private(set) var count = 0
+        func next() -> Int { count += 1; return count }
+    }
+
+    struct TrackingFailed: Error {}
+
+    func analyse(_ input: AnalysisInput) async throws -> SwingAnalysis {
+        guard await calls.next() > 1 else {
+            await beforeFailing()
+            throw TrackingFailed()
+        }
+        return SwingAnalysis(phases: [.init(name: .impact, timeInClip: 3.236)], measures: [])
+    }
+}
+
+/// Lets the fake analyzer reach the queue made after it.
+@MainActor private final class QueueBox {
+    var queue: AnalysisQueue?
+}
+
 @MainActor
 struct SwingAnalysisTests {
     private func swing(_ name: String, gravity: Gravity? = nil) -> CapturedSwing {
@@ -99,5 +129,26 @@ struct SwingAnalysisTests {
         #expect(queue.results["a.mov"] == nil)
         queue.open("a.mov")
         #expect(queue.results["a.mov"]?.phases.count == 3)   // From the store, without analysing again.
+    }
+
+    /// A swing interrupted by the app leaving the screen isn't reported as failed: it's analysed again when
+    /// the app comes back. A failure with the app on screen is still reported, so nothing retries forever.
+    @Test(arguments: [true, false])
+    func aSwingInterruptedByLeavingTheAppIsAnalysedOnReturn(leftTheApp: Bool) async throws {
+        let box = QueueBox()
+        let analyzer = FailsOnce { if leftTheApp { box.queue?.appActiveChanged(false) } }
+        let saved = swing("a")
+        let queue = AnalysisQueue(analyzer: analyzer, store: try store()) { $0 == "a.mov" ? saved : nil }
+        box.queue = queue
+
+        queue.open("a.mov")
+        await queue.runWaiting()
+        #expect((queue.failures["a.mov"] != nil) == !leftTheApp)
+        #expect((queue.problem != nil) == !leftTheApp)
+        #expect(queue.results["a.mov"] == nil)
+
+        queue.appActiveChanged(true)
+        await queue.runWaiting()
+        #expect((queue.results["a.mov"] != nil) == leftTheApp)
     }
 }

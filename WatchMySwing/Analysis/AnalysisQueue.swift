@@ -1,5 +1,6 @@
 // Runs the swing analyzer on saved swings, one at a time in the background and only while not filming, so
 // it can't slow capture, the link, or add heat. A swing opened on the review screen goes to the front.
+// Body tracking stops working when the app leaves the screen, so analysis waits for the app to come back.
 import Foundation
 import Observation
 
@@ -17,6 +18,8 @@ final class AnalysisQueue {
     /// Why an open swing couldn't be analysed.
     private(set) var failures: [String: String] = [:]
     private(set) var isFilming = false
+    /// False while the app is off screen (in the background or the phone locked).
+    private(set) var isActive = true
 
     @ObservationIgnored private let analyzer: (any SwingAnalyzer)?
     @ObservationIgnored private let store: AnalysisStore
@@ -24,6 +27,8 @@ final class AnalysisQueue {
     @ObservationIgnored private let swingNamed: @MainActor (String) -> CapturedSwing?
     @ObservationIgnored private var waiting: [String] = []
     @ObservationIgnored private var open: Set<String> = []
+    /// Set when the app leaves the screen during an analysis: its failure is the interruption, not the swing.
+    @ObservationIgnored private var leftDuringAnalysis = false
 
     init(analyzer: (any SwingAnalyzer)?, store: AnalysisStore, swingNamed: @escaping @MainActor (String) -> CapturedSwing?) {
         self.analyzer = analyzer
@@ -71,6 +76,12 @@ final class AnalysisQueue {
         failures[name] = nil
     }
 
+    func appActiveChanged(_ active: Bool) {
+        isActive = active
+        if !active, analysing != nil { leftDuringAnalysis = true }
+        if active { Task { await runWaiting() } }
+    }
+
     func filmingChanged(_ filming: Bool) {
         isFilming = filming
         if !filming { Task { await runWaiting() } }
@@ -101,16 +112,19 @@ final class AnalysisQueue {
         guard let analyzer, !isRunning else { return }
         isRunning = true
         defer { isRunning = false }
-        while !isFilming, !waiting.isEmpty {
+        while !isFilming, isActive, !waiting.isEmpty {
             let name = waiting.removeFirst()
             guard let swing = swingNamed(name) else { continue }   // Deleted meanwhile.
             analysing = name
+            leftDuringAnalysis = false
             defer { analysing = nil }
             do {
                 let analysis = try await Self.analyse(AnalysisInput(swing: swing), with: analyzer)
                 guard swingNamed(name) != nil else { continue }   // Deleted while it was being analysed.
                 try store.save(analysis, for: name, by: analyzer)
                 if open.contains(name) { results[name] = analysis }
+            } catch where leftDuringAnalysis {
+                waiting.insert(name, at: 0)   // Tried again when the app comes back.
             } catch {
                 problem = "A swing couldn't be analysed. " + String(describing: error)
                 if open.contains(name) { failures[name] = String(describing: error) }
