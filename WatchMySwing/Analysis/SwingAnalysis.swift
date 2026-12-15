@@ -44,6 +44,8 @@ struct SwingAnalysis: Codable, Sendable, Equatable {
         /// Seconds in this clip's own timeline; nil if the swing wasn't found in it.
         let phases: SwingPhases?
         let poses: [PoseSample]
+        /// The golfer's, for naming the lead arm; nil from before 15 Dec, or if not recorded.
+        var handedness: Handedness? = nil
 
         /// The tracked position nearest `time`, if one is close enough to draw.
         func pose(at time: Double, within tolerance: Double = 1.0 / 30) -> PoseSample? {

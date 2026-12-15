@@ -48,12 +48,19 @@ struct SwingSharingTests {
                         evidence: "Research", worthAWatch: $0 == 1)
         }
         let data = SwingReport.pdf(title: "Swing 3 · Long iron", subtitle: "Filmed 15 Dec", headline: "Tempo: 1.8 to 1",
-                                   photos: Array(repeating: ("Top", photo), count: 4), notes: notes)
+                                   photos: Array(repeating: ("Top", photo), count: 4),
+                                   angles: AngleTable(columns: ["Address", "Top"], clips: [
+                                       ("Down-the-line", [[BodyAngle(name: "Spine tilt", degrees: 38, kind: .fromUpright,
+                                                                     points: [.zero, CGPoint(x: 0, y: 1)])], []]),
+                                   ]), notes: notes)
         let pdf = try #require(PDFDocument(data: data))
         #expect(pdf.pageCount >= 2)
         let text = pdf.string ?? ""
         #expect(text.contains("Tempo: 1.8 to 1"))
         #expect(text.contains("Measure 1 (worth a look)"))
         #expect(text.contains("Measure 12"))
+        #expect(text.contains("Body angles"))
+        #expect(text.contains("Spine tilt"))
+        #expect(text.contains("38°"))
     }
 }

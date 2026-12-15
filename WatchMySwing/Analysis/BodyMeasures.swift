@@ -25,7 +25,7 @@ enum BodyMeasuresError: Error {
 
 struct BodyMeasures: SwingAnalyzer {
     let name = "bodyMeasures"
-    let version = 3
+    let version = 4
     var poses: any BodyPoseSource = VisionBodyPoseReader()
     var shapes: any ClipShapeSource = AssetClipShape()
 
@@ -52,7 +52,8 @@ struct BodyMeasures: SwingAnalyzer {
             var phases = impact.map { SwingPhaseFinder.find(in: samples, impact: $0) } ?? SwingPhaseFinder.find(in: samples)
             if let found = phases { phases?.finish = SwingPhaseFinder.finish(in: samples, after: found.impact) }
             tracks.append(SwingAnalysis.Track(fileName: clip.url.lastPathComponent, view: view, aspect: aspect,
-                                              phases: phases, poses: samples))
+                                              phases: phases, poses: samples,
+                                              handedness: input.clips.first?.facts.handedness))
             measures += SwingMeasureMaths.measures(for: TrackedClip(poses: samples, aspect: aspect, view: view),
                                                    phases: phases)
         }

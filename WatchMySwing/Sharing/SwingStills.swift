@@ -59,8 +59,10 @@ enum SwingStills {
         return try await generator.image(at: CMTime(seconds: max(0, time), preferredTimescale: 60_000)).image
     }
 
-    /// One photo: the angles side by side under a title, each framed like the review screen, with its lines.
-    static func photo(title: String, frames: [CGImage], poses: [PoseSample?], framings: [GolferFraming?]) -> UIImage {
+    /// One photo: the camera angles side by side under a title, each framed like the review screen, labelled
+    /// with its view, with the tracking lines and the body angles drawn on.
+    static func photo(title: String, frames: [CGImage], poses: [PoseSample?], framings: [GolferFraming?],
+                      labels: [String], angles: [[BodyAngle]]) -> UIImage {
         let pane = CGSize(width: (paneHeight * 9 / 16).rounded(), height: paneHeight)
         let gap = 8.0
         let size = CGSize(width: pane.width * Double(frames.count) + gap * Double(max(frames.count - 1, 0)),
@@ -87,9 +89,18 @@ enum SwingStills {
                 if index < poses.count, let pose = poses[index] {
                     drawLines(for: pose, on: placed, in: context)
                 }
+                if index < angles.count { BodyAngleDrawing.draw(angles[index], on: placed, in: context) }
+                if index < labels.count { drawLabel(labels[index], in: paneRect) }
                 context.restoreGState()
             }
         }
+    }
+
+    private static func drawLabel(_ text: String, in pane: CGRect) {
+        let font = UIFont.systemFont(ofSize: 38, weight: .semibold)
+        let label = NSAttributedString(string: " \(text) ", attributes: [.font: font, .foregroundColor: UIColor.white,
+                                                                         .backgroundColor: UIColor.black.withAlphaComponent(0.6)])
+        label.draw(at: CGPoint(x: pane.minX + 16, y: pane.minY + 16))
     }
 
     private static func drawLines(for pose: PoseSample, on picture: CGRect, in context: CGContext) {

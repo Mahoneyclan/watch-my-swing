@@ -64,26 +64,36 @@ final class SwingShare {
         try? FileManager.default.removeItem(at: folder)   // Last report's files; there may be none.
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
+        let tracks = urls.map { url in analysis.tracks?.first { $0.fileName == url.lastPathComponent } }
+        let labels = tracks.map { $0?.view?.label ?? "View not set" }
         var photos: [(title: String, image: UIImage)] = []
         var files: [URL] = []
+        /// angles[clip][moment]
+        var angles: [[[BodyAngle]]] = urls.map { _ in [] }
         for (number, moment) in moments.enumerated() {
             try Task.checkCancellation()
             var frames: [CGImage] = []
             for (index, url) in urls.enumerated() { frames.append(try await SwingStills.frame(of: url, at: moment.clipTimes[index])) }
-            let poses = urls.indices.map { index in
-                analysis.tracks?.first { $0.fileName == urls[index].lastPathComponent }?.pose(at: moment.clipTimes[index])
+            let poses = urls.indices.map { tracks[$0]?.pose(at: moment.clipTimes[$0]) }
+            let found = urls.indices.map { index -> [BodyAngle] in
+                guard let track = tracks[index], let pose = poses[index] else { return [] }
+                return BodyAngles.angles(in: pose, view: track.view, handedness: track.handedness, aspect: track.aspect)
             }
-            let image = SwingStills.photo(title: moment.title, frames: frames, poses: poses, framings: framings)
+            for index in urls.indices { angles[index].append(found[index]) }
+            let image = SwingStills.photo(title: moment.title, frames: frames, poses: poses, framings: framings,
+                                          labels: labels, angles: found)
             guard let jpeg = image.jpegData(compressionQuality: 0.85) else { continue }
             let file = folder.appending(path: "\(number + 1) \(moment.title).jpg")
             try jpeg.write(to: file)
             photos.append((moment.title, image))
             files.append(file)
         }
+        let table = AngleTable(columns: moments.map(\.title),
+                               clips: urls.indices.map { (labels[$0], angles[$0]) })
         let heading = heading(for: urls.first?.lastPathComponent ?? "")
         let pdf = SwingReport.pdf(title: heading.title, subtitle: heading.subtitle,
                                   headline: SwingTips.headline(for: analysis), photos: photos,
-                                  notes: SwingTips.notes(for: analysis))
+                                  angles: table, notes: SwingTips.notes(for: analysis))
         let report = folder.appending(path: "\(heading.title.replacingOccurrences(of: " · ", with: " ")) report.pdf")
         try pdf.write(to: report)
         return [report] + files

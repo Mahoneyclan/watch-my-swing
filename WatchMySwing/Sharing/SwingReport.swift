@@ -7,7 +7,7 @@ enum SwingReport {
     private static let margin = 40.0
 
     static func pdf(title: String, subtitle: String, headline: String, photos: [(title: String, image: UIImage)],
-                    notes: [MeasureNote]) -> Data {
+                    angles: AngleTable? = nil, notes: [MeasureNote]) -> Data {
         UIGraphicsPDFRenderer(bounds: page).pdfData { pdf in
             pdf.beginPage()
             var y = margin
@@ -16,6 +16,13 @@ enum SwingReport {
             y = draw(subtitle, font: .systemFont(ofSize: 12), colour: .darkGray, at: y + 2, width: width)
             y = draw(headline, font: .systemFont(ofSize: 15, weight: .semibold), at: y + 12, width: width)
             y = drawPhotos(photos, at: y + 14, width: width)
+            if let angles, !angles.sections.isEmpty {
+                y = drawTable(angles, at: y + 16, width: width) {
+                    pdf.beginPage()
+                    return margin
+                }
+            }
+            y += 12
 
             for note in notes {
                 let text = noteText(note)
@@ -55,6 +62,43 @@ enum SwingReport {
                                         height: fitted.height))
         }
         return top + Double(rows) * cellHeight + Double(rows - 1) * gap
+    }
+
+    /// Body angles: a heading row of moments, then each view's rows. Starts a new page when one is full.
+    private static func drawTable(_ table: AngleTable, at top: Double, width: Double,
+                                  newPage: () -> Double) -> Double {
+        let rowHeight = 17.0
+        let nameWidth = width * 0.34
+        let columnWidth = (width - nameWidth) / Double(max(table.columns.count, 1))
+        let regular: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 10.5)]
+        let bold: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 10.5, weight: .bold)]
+        var y = top
+        func room(for rows: Int) {
+            if y + rowHeight * Double(rows) > page.height - margin { y = newPage() }
+        }
+        func row(_ name: String, _ cells: [String], attributes: [NSAttributedString.Key: Any]) {
+            room(for: 1)
+            NSAttributedString(string: name, attributes: attributes).draw(at: CGPoint(x: margin, y: y))
+            for (index, cell) in cells.enumerated() {
+                NSAttributedString(string: cell, attributes: attributes)
+                    .draw(at: CGPoint(x: margin + nameWidth + Double(index) * columnWidth, y: y))
+            }
+            y += rowHeight
+        }
+        room(for: 4)
+        y = draw("Body angles", font: .systemFont(ofSize: 14, weight: .bold), at: y, width: width) + 2
+        y = draw("Measured in each camera's flat picture, so best for comparing your own swings. A camera low or at an "
+                 + "angle changes them. \u{2013} means not tracked clearly.",
+                 font: .systemFont(ofSize: 9), colour: .darkGray, at: y, width: width) + 4
+        for section in table.sections {
+            room(for: 3)
+            row(section.title, table.columns, attributes: bold)
+            for item in section.rows {
+                row(item.name, item.degrees.map { $0.map { "\(Int($0.rounded()))°" } ?? "\u{2013}" }, attributes: regular)
+            }
+            y += 6
+        }
+        return y
     }
 
     private static func noteText(_ note: MeasureNote) -> NSAttributedString {
