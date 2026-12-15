@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- WatchMySwing sunray roadmap: a local copy of https://claude.ai/artifact/2U8eATL95qqHSk52v9HD1X (13 Dec 2026).
+<!-- WatchMySwing sunray roadmap: a local copy of https://claude.ai/artifact/2U8eATL95qqHSk52v9HD1X (updated 15 Dec 2026).
      Open in a browser. Keep in step with docs/plans/roadmap.md. -->
 <html lang="en-AU">
 <head>
@@ -46,14 +46,14 @@ dl{margin:0}dt{font-size:13px;font-weight:600;color:var(--mute);margin-top:14px}
 </head>
 <body>
 <main class="band">
-<h1>WatchMySwing roadmap: 2 slices built, slice 3 due Saturday 19 Dec</h1>
+<h1>WatchMySwing roadmap: 3 slices built, swing analysis under way, range test Saturday 19 Dec</h1>
 <p class="sub">Start at today, bottom left, and work towards the goal in the top corner. Each curved band is a stage and each ray is a group of features. A slice sits where its stage and group meet. Tap a numbered slice for the detail.</p>
 <svg id="sun" viewBox="0 0 1000 990" role="img" aria-label="Sunray roadmap"></svg>
 <div class="below">
   <section class="card" id="card" aria-live="polite"></section>
   <section><ul class="stages" id="list"></ul></section>
 </div>
-<p class="note">Status as at 13 Dec 2026. Slice 2 was tested at an indoor range on 13 Dec. In slice 3, the link, shared controls, one swing saved on both, the framing check and clip exchange (both angles on either device) are built; matched framing in the two-angle review is due Saturday 19 Dec. TestFlight is needed; the App Store release comes later. Source: docs/plans/roadmap.md in the watch-my-swing repo.</p>
+<p class="note">Status as at 15 Dec 2026. Slices 1 to 3 are built: the two-angle recorder, linked iPhone and iPad. The first part of swing analysis (slice 5) was built on 15 Dec, with a shareable swing report; the combined video is next. The range test is Saturday 19 Dec. The ultimate aim is live coaching: a coach in your pocket. TestFlight is needed; the App Store release comes later. Source: docs/plans/roadmap.md in the watch-my-swing repo.</p>
 </main>
 <script>
 {
@@ -67,17 +67,18 @@ const groups=['Core app','Saved','Analysis','Visual tools','Ask'];
 const slices=[
  {n:'1',g:0,st:0,short:'Line up',t:'Line up and play',status:'Built and tested on the iPad',get:'Pick one or two videos from Photos; lined up on the impact sound (swing phase as backup); side by side, frame by frame, 1/4 and 1/8 speed, nudge.',use:'Review two imported angles',risk:'Smooth playback of two slow-mo videos at once on a real iPad'},
  {n:'2',g:0,st:0,short:'Capture',t:'Hands-free capture',status:'Built; range-tested 13 Dec; orientation fix to confirm',get:'One device. Each swing kept automatically on impact, "Swing captured", instant replay, Keep That, club picker, front or back camera. After the range test: filters out room rumble so strikes are heard, and recovers if the video stops.',use:'One-camera app',risk:'Missing quiet shots; battery and heat'},
- {n:'3',g:0,st:1,short:'Link devices',t:'iPhone + iPad linked',status:'In progress: link, shared controls, one swing on both, framing check and clip exchange built; matched framing in the two-angle review due Sat 19 Dec',get:'Either device controls (start, end, club, camera, Keep That). A strike heard by either saves on both. Clips exchanged, and both angles reviewed side by side on either device, framed alike with feet always visible. A framing check while filming. Live picture later.',use:'Two-angle recorder at the range',risk:'Link drops at the range'},
+ {n:'3',g:0,st:0,short:'Link devices',t:'iPhone + iPad linked',status:'Built: link, shared controls, clip exchange, matched framing, spoken framing and zoom. Range test Sat 19 Dec',get:'Either device controls (start, end, club, camera, Keep That). A strike heard by either saves on both. Clips exchanged, and both angles reviewed side by side on either device, framed alike with feet always visible. A spoken framing check while filming, and zoom. Live picture later.',use:'Two-angle recorder at the range',risk:'Link drops at the range'},
  {n:'T',g:0,st:2,short:'TestFlight',t:'TestFlight',status:'Needed (owner, 13 Dec 2026); timing to confirm',get:'The app on TestFlight so other people can install it. It must work fully with a single device; a second device only adds the other angle. A TestFlight build counts as Released: privacy policy, support page, plain error messages, Dark Mode and VoiceOver checks, ARCHITECTURE.md and SECURITY.md, and the release checklist.',use:'Others can try it',risk:'Released-level work adds days before the first build; Beta App Review'},
- {n:'R',g:0,st:4,short:'Store release',t:'Store release and collateral',status:'Later: not needed until after TestFlight (owner, 13 Dec 2026)',get:'Released standards: public repo, support page, privacy policy, App Store listing. Screenshots, preview video and GitHub images made from real two-angle swings, with the golfers’ OK to be shown.',use:'Others can use it',risk:'Footage of people who haven’t agreed to be shown; App Review'},
+ {n:'R',g:0,st:4,short:'Store',t:'Store release and collateral',status:'Later: not needed until after TestFlight (owner, 13 Dec 2026)',get:'Released standards: public repo, support page, privacy policy, App Store listing. Screenshots, preview video and GitHub images made from real two-angle swings, with the golfers’ OK to be shown.',use:'Others can use it',risk:'Footage of people who haven’t agreed to be shown; App Review'},
  {n:'4',g:1,st:2,short:'Saved + compare',t:'Saved swings + compare',status:'Next after slice 3',get:'Past swings (date, club, note, thumbnail, storage used, delete); compare two swings lined up by phase.',use:'Track progress',risk:'240 fps clips filling the device'},
- {n:'5',g:2,st:2,short:'Analysis',t:'Swing analysis',status:'Research first; prototype two-angle stills made 13 Dec',get:'Phases; body checks per angle (from behind: spine tilt, knee flex; face-on: head, sway, side bend; plus tempo and impact position); automatic lines; tips worded by Apple Intelligence from measured facts only, built on research into what improves a swing.',use:'The friend’s comments',risk:'A confident wrong number; body tracking in poor light'},
- {n:'6',g:2,st:3,short:'Coaching',t:'Live coaching',status:'Planned',get:'Readings and cues while you hit, maybe spoken.',use:'Feedback without walking over',risk:'Heat and battery'},
+ {n:'5',g:2,st:1,short:'Analysis',t:'Swing analysis',status:'First part built 15 Dec. Next: the combined video; Apple Intelligence wording after Saturday',get:'Address, top, impact and follow-through found from the body tracking; tempo, hip and head sway, head height, spine tilt; body angles per view (from behind: spine tilt, hip hinge, knees; face-on: shoulder and hip tilt, side bend, lead arm); tracking lines on the video; a shareable report (PDF and photos), then a combined video of both angles. Tips worded by Apple Intelligence from measured facts only come next.',use:'The friend’s comments',risk:'A confident wrong number; body tracking in poor light'},
+ {n:'6',g:2,st:3,short:'Coaching',t:'Live coaching',status:'Planned after the first release. The ultimate feature: a coach in your pocket (owner, 15 Dec 2026)',get:'The app watches each swing as it happens and coaches you straight away: readings and cues while you hit, maybe spoken.',use:'Feedback without walking over',risk:'Heat and battery'},
  {n:'6a',g:2,st:3,short:'Voice',t:'Voice commands',status:'Planned',get:'"Watch my swing, ...": change club, replay, delete that, keep that, stop. On-device speech, only during a session.',use:'Hands-free control',risk:'Missed or wrong words at a distance or in range noise'},
  {n:'7',g:3,st:3,short:'Drawing',t:'Drawing tools',status:'Planned',get:'Lines, angles, circles, swing planes on either view, kept with the clip.',use:'Mark up swings; fallback for club path',risk:'Drawings staying put while scrubbing'},
- {n:'8',g:3,st:4,short:'Ball flight',t:'Ball flight trace',status:'Planned',get:'Ball path drawn on the video.',use:'See the shot shape',risk:'Small, fast ball hard to follow'},
+ {n:'8',g:3,st:4,short:'Ball flight',t:'Ball flight trace',status:'Planned after the first release (owner, 15 Dec 2026)',get:'Ball path drawn on the video.',use:'See the shot shape',risk:'Small, fast ball hard to follow'},
  {n:'9',g:3,st:4,short:'Club path',t:'Club path trace',status:'Planned',get:'Clubhead trail (mainly down-the-line); small trial first; our own detector trained on your swings.',use:'See the path',risk:'Detector not good enough'},
  {n:'10',g:3,st:4,short:'Ghost',t:'Ghost swing',status:'Planned',get:'Ghost of your own best swing (2D first, 3D later).',use:'Swing along',risk:'3D accuracy'},
+ {n:'12',g:0,st:3,short:'Mac',t:'Mac as a device',status:'Planned after the first release (owner, 15 Dec 2026)',get:'A Mac laptop joins the session: a third angle beside the iPhone and iPad, a stand-in for one of them when only one is with you, and a big screen for watching the replay.',use:'More angles; bigger replay',risk:'Mac cameras film about 30 frames a second, not 240 slow motion, so swings blur and analysis is weaker'},
  {n:'11',g:4,st:4,short:'Ask',t:'Ask about your swing',status:'Planned',get:'Questions answered by Apple Intelligence from this swing’s measurements only.',use:'Conversation with "the friend"',risk:'Answers that sound sure but aren’t'}];
 const CX=950,CY=80,R=860,A0=90,STEP=18;
 const pt=(r,a)=>{const t=a*Math.PI/180;return[CX+r*Math.cos(t),CY+r*Math.sin(t)]};
@@ -90,14 +91,15 @@ stages.forEach(s=>{h+=`<path class="ring" d="${sector(s.r[0],s.r[1],A0,A0+90)}" 
 for(let i=1;i<groups.length;i++){const[x,y]=pt(R,A0+i*STEP);h+=`<line x1="${CX}" y1="${CY}" x2="${x}" y2="${y}" stroke="#fff" stroke-width="2.5" opacity=".85"/>`}
 groups.forEach((g,i)=>{const a=A0+(i+.5)*STEP,[x,y]=pt(R+34,a);
  h+=`<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" fill="var(--mute)" font-size="17" font-weight="700">${g}</text>`});
-h+=`<circle cx="${CX}" cy="${CY}" r="112" fill="var(--flag)"/><line x1="${CX-40}" y1="${CY+70}" x2="${CX-40}" y2="${CY+18}" stroke="#fff" stroke-width="2.5"/><path d="M${CX-38} ${CY+18}l22 8-22 8z" fill="#fff"/>`;
-h+=`<text x="${CX-44}" y="${CY-22}" text-anchor="middle" fill="#fff" font-size="15" font-weight="800">The goal</text><text x="${CX-56}" y="${CY-2}" text-anchor="middle" fill="#fff" font-size="13">a friend watching</text>`;
-h+=`<circle cx="78" cy="900" r="62" fill="var(--head)"/><text x="78" y="896" text-anchor="middle" fill="#fff" font-size="17" font-weight="800">Today</text><text x="78" y="918" text-anchor="middle" fill="#fff" font-size="13">13 Dec 2026</text>`;
+h+=`<circle cx="${CX}" cy="${CY}" r="112" fill="var(--flag)"/><line x1="${CX-40}" y1="${CY+86}" x2="${CX-40}" y2="${CY+34}" stroke="#fff" stroke-width="2.5"/><path d="M${CX-38} ${CY+34}l22 8-22 8z" fill="#fff"/>`;
+h+=`<text x="${CX-44}" y="${CY-22}" text-anchor="middle" fill="#fff" font-size="15" font-weight="800">The goal</text><text x="${CX-52}" y="${CY-2}" text-anchor="middle" fill="#fff" font-size="13">a coach in</text><text x="${CX-52}" y="${CY+14}" text-anchor="middle" fill="#fff" font-size="13">your pocket</text>`;
+h+=`<circle cx="78" cy="900" r="62" fill="var(--head)"/><text x="78" y="896" text-anchor="middle" fill="#fff" font-size="17" font-weight="800">Today</text><text x="78" y="918" text-anchor="middle" fill="#fff" font-size="13">15 Dec 2026</text>`;
 const arrow=(r,a)=>{const[x,y]=pt(r,a);return `<g transform="translate(${x} ${y}) rotate(${a+180})"><path d="M-14 -7h14v-8l16 15-16 15v-8h-14z" fill="#e0892b"/></g>`};
 stages.slice(0,4).forEach(s=>{h+=arrow(s.r[0],A0+45+9)});
 const cells={};slices.forEach((s,k)=>{(cells[s.g+'-'+s.st]??=[]).push(k)});
 Object.entries(cells).forEach(([key,ks])=>{const[g,st]=key.split('-').map(Number),r=stages[st].r,a=A0+(g+.5)*STEP;
- ks.forEach((k,j)=>{const s=slices[k],rad=r[1]-(r[1]-r[0])*(j+.5)/ks.length,[x,y]=pt(rad,a);
+ const across=(r[1]-r[0])/ks.length<55;
+ ks.forEach((k,j)=>{const s=slices[k],rad=across?(r[0]+r[1])/2:r[1]-(r[1]-r[0])*(j+.5)/ks.length,[x,y]=pt(rad,across?A0+(g+(ks.length-j)/(ks.length+1))*STEP:a);
   h+=`<g class="chip" data-k="${k}" tabindex="0" role="button" aria-label="Slice ${s.n}: ${s.t}"><circle cx="${x}" cy="${y-9}" r="17"/><text x="${x}" y="${y-8}" text-anchor="middle" dominant-baseline="middle" fill="#0b3a20" font-size="14" font-weight="800">${s.n}</text><text x="${x}" y="${y+24}" text-anchor="middle" fill="${stages[st].ink}" font-size="14" font-weight="700">${s.short}</text></g>`})});
 const sun=document.getElementById('sun');sun.innerHTML=h;
 document.getElementById('list').innerHTML=stages.map((st,i)=>`<li><b>${st.name}</b>${slices.map((s,k)=>s.st===i?`<button data-k="${k}"><span class="num">${s.n}</span>${s.t}</button>`:'').join('')}</li>`).join('');
