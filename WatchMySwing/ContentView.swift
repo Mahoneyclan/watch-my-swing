@@ -39,7 +39,7 @@ struct ContentView: View {
         }
         .fullScreenCover(isPresented: $coordinator.isFilming) {
             if let session = coordinator.session {
-                SessionView(model: session, linkNote: coordinator.linkNote) { coordinator.endHere() }
+                SessionView(model: session, linkNote: coordinator.linkNote, linkDown: coordinator.linkDown) { coordinator.endHere() }
                     .environment(\.analysisQueue, analysisQueue)
             }
         }

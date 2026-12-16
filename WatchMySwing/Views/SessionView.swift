@@ -5,6 +5,8 @@ struct SessionView: View {
     @Bindable var model: SessionModel
     /// Whether the other device is following this session; nil when no device is linked.
     var linkNote: String?
+    /// The linked device has stopped following: warned about on screen and out loud.
+    var linkDown = false
     let onClose: () -> Void
 
     @AppStorage(ClubGroup.storageKey) private var savedClub = ClubGroup.driver
@@ -45,7 +47,7 @@ struct SessionView: View {
         }
         .task {
             model.replaysSwings = replaysSwings
-            model.swingView = SwingView(rawValue: savedView)
+            model.swingView = chosenView
             model.handedness = handedness
             model.speaksFraming = speaksFraming
             await model.start()
@@ -54,6 +56,9 @@ struct SessionView: View {
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .onChange(of: model.club) { _, club in savedClub = club }
         .onChange(of: model.side) { _, side in savedSide = side }
+        .onChange(of: linkDown) { _, down in
+            model.announce(down ? "link lost, filming here only" : "linked again")
+        }
         .sheet(isPresented: Binding(get: { review != nil }, set: { if !$0 { closeReview() } })) {
             if let review {
                 NavigationStack { PlaybackView(model: review, onClose: closeReview) }
@@ -64,8 +69,8 @@ struct SessionView: View {
     /// Which way this device looks at the golfer, saved with each swing for analysis later.
     private var viewMenu: some View {
         Menu {
-            Picker("This camera films", selection: Binding(
-                get: { SwingView(rawValue: savedView) },
+            Picker("This camera films", selection: Binding<SwingView?>(
+                get: { chosenView },
                 set: {
                     savedView = $0?.rawValue ?? ""
                     model.swingView = $0
@@ -73,16 +78,20 @@ struct SessionView: View {
                 ForEach(SwingView.allCases) { Text($0.label).tag(Optional($0)) }
             }
         } label: {
-            Label(SwingView(rawValue: savedView)?.label ?? "Set view", systemImage: "eye")
+            Label(chosenView.label, systemImage: "eye")
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .frame(minHeight: 44)
                 .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity)
-                .foregroundStyle(SwingView(rawValue: savedView) == nil ? .orange : .primary)
                 .background(.regularMaterial, in: .capsule)
         }
-        .accessibilityLabel("View: \(SwingView(rawValue: savedView)?.label ?? "not set"). Change view.")
+        .accessibilityLabel("View: \(chosenView.label). Change view.")
+    }
+
+    /// The view picked on this device, or the usual one for it until then.
+    private var chosenView: SwingView {
+        SwingView(rawValue: savedView) ?? .usual(isPad: UIDevice.current.userInterfaceIdiom == .pad)
     }
 
     /// Rows sized for a narrow iPhone with large text: the session buttons, then the club and view (each
@@ -133,20 +142,24 @@ struct SessionView: View {
                 .accessibilityLabel("Club: \(model.club.label). Change club.")
                 viewMenu
             }
+            // Solid and large, to read in sunshine from the ball.
             Text(statusText)
-                .font(.headline)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .padding(.horizontal, 14)
+                .font(.title2.bold())
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
                 .frame(minHeight: 44)
-                .background(.regularMaterial, in: .capsule)
+                .background(.black.opacity(0.8), in: .rect(cornerRadius: 12))
             if let linkNote {
-                Label(linkNote, systemImage: "link")
-                    .font(.footnote)
-                    .lineLimit(1)
+                Label(linkNote, systemImage: linkDown ? "exclamationmark.triangle.fill" : "link")
+                    .font(linkDown ? .subheadline.bold() : .footnote)
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(.regularMaterial, in: .capsule)
+                    .background(linkDown ? AnyShapeStyle(.red) : AnyShapeStyle(.black.opacity(0.7)), in: .capsule)
             }
         }
         .padding(.horizontal)
@@ -231,10 +244,11 @@ struct SessionView: View {
                 Task { await model.keepThat() }
             } label: {
                 Label("Keep That", systemImage: "square.and.arrow.down")
-                    .frame(minHeight: 44)
-                    .padding(.horizontal)
+                    .font(.title3.bold())
+                    .frame(maxWidth: 500, minHeight: 56)
             }
             .buttonStyle(.borderedProminent)
+            .padding(.horizontal)
             .disabled(!model.canKeep)
             .accessibilityHint("Saves the last few seconds, for a shot the app didn't hear.")
             if !model.swings.isEmpty {
@@ -252,7 +266,7 @@ struct SessionView: View {
         case .switching: "Switching camera…"
         case .listening: "Listening" + rate
         case .heard: "Heard it…"
-        case .captured(let number): "Swing \(number) captured"
+        case .captured(let number): "Swing \(number) saved"
         case .interrupted: "Paused: camera not filming"
         case .ending: "Saving…"
         case .ended: "Session ended"

@@ -10,6 +10,11 @@ enum SwingView: String, CaseIterable, Identifiable, Sendable, Codable {
 
     static let storageKey = "swingView"
     var id: Self { self }
+
+    var opposite: SwingView { self == .faceOn ? .downTheLine : .faceOn }
+
+    /// Until the golfer picks one: the iPhone films from behind and the iPad from the side (owner, 15 Dec 2026).
+    static func usual(isPad: Bool) -> SwingView { isPad ? .faceOn : .downTheLine }
     var label: String {
         switch self {
         case .faceOn: "Face-on"

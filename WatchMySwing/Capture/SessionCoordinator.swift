@@ -102,6 +102,9 @@ final class SessionCoordinator {
         return [state, link.clipProblem].compactMap { $0 }.joined(separator: ". ")
     }
 
+    /// A linked device isn't following: shown as a warning and said out loud.
+    var linkDown: Bool { link.paired != nil && link.status != .linked }
+
     private func apply(_ shared: SharedSession) {
         guard shared.running else {
             guard let session, session.status != .ended else {
@@ -128,6 +131,11 @@ final class SessionCoordinator {
             }
         }
         model.onCapture = { [weak self] time, kept in self?.link.sendCapture(at: time, kept: kept) }
+        // Linked, the iPhone says it (the camera nearer the golfer, from behind); alone, each device does.
+        model.announcesSaves = { [weak self] in
+            guard let link = self?.link else { return true }
+            return link.status != .linked || link.role == .joiner
+        }
         model.onSaved = { [weak self] swing in
             var recorded = swing
             if self?.link.paired != nil { recorded.facts.clockRoundTrip = self?.link.clock.best?.roundTrip }

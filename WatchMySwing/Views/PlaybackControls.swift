@@ -30,11 +30,11 @@ struct PlaybackControls: View {
 
             if model.canNudge {
                 HStack(spacing: 16) {
-                    Button("Clip 2 earlier", systemImage: "chevron.left") { model.nudge(frames: -1) }
+                    Button("\(model.swing.clipNames[1]) earlier", systemImage: "chevron.left") { model.nudge(frames: -1) }
                     Text(nudgeText)
                         .font(.footnote.monospacedDigit())
                         .frame(minWidth: 90)
-                    Button("Clip 2 later", systemImage: "chevron.right") { model.nudge(frames: 1) }
+                    Button("\(model.swing.clipNames[1]) later", systemImage: "chevron.right") { model.nudge(frames: 1) }
                 }
                 .buttonStyle(.bordered)
                 .frame(minHeight: 44)

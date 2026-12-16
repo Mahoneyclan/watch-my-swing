@@ -35,6 +35,22 @@ struct SessionModelTests {
         }
     }
 
+    /// The golfer, at the ball, hears that a swing was saved; with two linked devices only one says it.
+    @Test(arguments: [true, false])
+    func aSavedSwingIsSaidOutLoud(announces: Bool) async throws {
+        let speaker = FakeSpeaker()
+        let model = SessionModel(club: .driver, camera: FakeCamera(), folder: folder, speaker: speaker,
+                                 thermalState: { .nominal })
+        model.speaksFraming = true
+        model.swingView = .downTheLine
+        model.announcesSaves = { announces }
+        await model.start()
+        await model.handleSwing(at: 20)
+        await model.handle(.mediaReached(21.6))
+        #expect(model.status == .captured(number: 1))
+        #expect(speaker.said == (announces ? ["Down-the-line camera, swing 1 saved"] : []))
+    }
+
     /// A strike heard while the golfer stood still came from somewhere else (the next bay) and isn't saved;
     /// nor is one with no golfer in view (owner's clap test, 14 Dec 2026: claps at the desk and while moving
     /// the devices were all saved). Only with the hands seen moving is it saved.
@@ -59,7 +75,7 @@ struct SessionModelTests {
     @Test func strikesHeardWhileTheDeviceTalksAreIgnored() async {
         let speaker = FakeSpeaker()
         let model = await talkingModel(speaker)
-        #expect(speaker.said == ["feet out of the picture"])
+        #expect(speaker.said == ["Face-on camera, feet out of the picture"])
 
         await model.handleSwing(at: 12)                       // Still talking: ignored.
         #expect(model.status == .listening)
@@ -80,6 +96,7 @@ struct SessionModelTests {
         let model = SessionModel(club: .driver, camera: FakeCamera(), folder: folder, speaker: speaker,
                                  thermalState: { .nominal })
         model.speaksFraming = true
+        model.swingView = .faceOn
         await model.start()
         await model.handle(.mediaReached(10))
         await model.handle(.framing(.feetOut))

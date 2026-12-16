@@ -80,4 +80,15 @@ struct SwingLoaderTests {
         let nudged = try #require(two.timeline(nudgeFrames: 3))
         #expect(abs(nudged.clips[1].offset - (0.5 + 3.0 / 120)) < 1e-9)
     }
+
+    /// Clips are named by their view when both are known; otherwise "Clip 1", "Clip 2", never half and half.
+    @Test(arguments: [([SwingView?.some(.downTheLine), .faceOn], ["Down-the-line", "Face-on"]),
+                      ([nil, nil], ["Clip 1", "Clip 2"]),
+                      ([.downTheLine], ["Clip 1", "Clip 2"])])
+    func clipsAreNamedByTheirView(views: [SwingView?], names: [String]) async throws {
+        let swing = try await load([clipA], sounds: [:], poses: FakePoses([:]))
+        var two = LoadedSwing(clips: [swing.clips[0], swing.clips[0]], alignment: swing.alignment, timeline: swing.timeline)
+        two.views = views
+        #expect(two.clipNames == names)
+    }
 }

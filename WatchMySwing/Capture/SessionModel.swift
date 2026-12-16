@@ -37,6 +37,8 @@ final class SessionModel {
     /// Whether framing advice is spoken. The owner's setting, on unless turned off (14 Dec 2026).
     var speaksFraming = false
     static let speaksFramingKey = "speaksFraming"
+    /// Whether this device says "Swing 3 saved": with two linked devices only one does, so it isn't said twice.
+    @ObservationIgnored var announcesSaves: @MainActor () -> Bool = { true }
     private(set) var frameRate: Double?
     private(set) var failure: Failure?
     private(set) var side: CameraSide
@@ -295,6 +297,7 @@ final class SessionModel {
             onSaved?(swing)
             unmatched.removeAll { attach($0.angle, at: $0.moment) }
             guard showReplay, status != .interrupted else { return }
+            if announcesSaves() { announce("swing \(swing.number) saved") }
             status = .captured(number: swing.number)
             if replaysSwings { replay = swing }
         } catch {
@@ -304,15 +307,34 @@ final class SessionModel {
                 "That swing couldn't be saved. The session is still filming."
             }
             failure = Failure(message: message, details: String(describing: error))
+            if showReplay { announce("that swing wasn't saved") }
         }
+    }
+
+    /// Says news the golfer can't see from the ball, such as a saved swing or a lost link, with the
+    /// spoken framing (same setting), so they needn't walk over to the screen.
+    func announce(_ news: String) {
+        guard speaksFraming, canKeep else { return }
+        say(news)
     }
 
     /// Only while waiting for a swing: mid-swing the body moves and the advice would flicker.
     private func speak(_ advice: FramingAdvice) {
         guard speaksFraming, status == .listening, replay == nil, let latestMedia,
               let phrase = voice.heard(advice, at: latestMedia) else { return }
-        speaker.say(phrase)
-        talkingUntil = latestMedia + FramingVoice.seconds(toSay: phrase)
+        say(phrase)
+    }
+
+    /// Starts with the camera's name, so it's clear which one needs moving. Strikes heard while talking are
+    /// ignored: the voice could sound like one.
+    private func say(_ phrase: String) {
+        let words = "\(cameraName), \(phrase)"
+        speaker.say(words)
+        if let latestMedia { talkingUntil = max(talkingUntil, latestMedia) + FramingVoice.seconds(toSay: words) }
+    }
+
+    private var cameraName: String {
+        swingView.map { "\($0.label) camera" } ?? "Camera"
     }
 
     private func checkHeat() {

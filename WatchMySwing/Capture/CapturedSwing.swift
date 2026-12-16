@@ -29,8 +29,14 @@ struct CapturedSwing: Identifiable, Sendable, Equatable {
     }
 
     func load() async throws -> LoadedSwing {
-        guard let otherAngle else { return try await SwingLoader().load([url]) { _ in } }
+        guard let otherAngle else {
+            var swing = try await SwingLoader().load([url]) { _ in }
+            swing.views = [facts.view]
+            return swing
+        }
         let offset = otherAngle.momentInClip.flatMap { other in momentInClip.map { other - $0 } }
-        return try await SwingLoader().load([url, otherAngle.url], knownOffset: offset) { _ in }
+        var swing = try await SwingLoader().load([url, otherAngle.url], knownOffset: offset) { _ in }
+        swing.views = [facts.view, facts.view?.opposite]   // The other device films the other view.
+        return swing
     }
 }

@@ -65,7 +65,7 @@ struct BodyMeasures: SwingAnalyzer {
     static func view(of index: Int, in input: AnalysisInput) -> SwingView? {
         guard let own = input.clips.first?.facts.view else { return nil }
         guard index > 0 else { return own }
-        return own == .faceOn ? .downTheLine : .faceOn
+        return own.opposite
     }
 
     /// Impact in this clip's timeline: recorded for this device's clip; for the other, carried across by

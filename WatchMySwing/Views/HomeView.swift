@@ -43,7 +43,7 @@ struct HomeView: View {
                             .padding(.horizontal)
                     }
                     .buttonStyle(.borderedProminent)
-                    Text("Set up your iPhone or iPad, pick your club and hit. Each swing is saved when the app hears the ball.")
+                    Text("Put your iPhone on the ground behind you, looking down the line, pick your club and hit. Each swing is saved when the app hears the ball. Add a 2nd device side on for a second angle.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)

@@ -26,10 +26,10 @@ struct LinkStatusRow: View {
         .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 12))
     }
 
-    private var other: String { link.role == .host ? "iPhone" : "iPad" }
+    private let other = "other device"
 
     private var title: String {
-        link.paired == nil ? (link.role == .host ? "Link iPhone" : "Link to iPad") : "Linked \(other)"
+        link.paired == nil ? "Link to 2nd Device" : "Linked"
     }
 
     private var detail: String {
@@ -37,7 +37,7 @@ struct LinkStatusRow: View {
         case .linked: "Connected"
         case .connecting, .reconnecting: "Looking for your \(other)…"
         case .searching, .checkCode, .waitingForOther: "Linking…"
-        case .notLinked: link.paired == nil ? "Film from two angles with your \(other)" : "Not connected"
+        case .notLinked: link.paired == nil ? "Optional: film a second angle at the same time" : "Not connected"
         }
     }
 }
@@ -48,7 +48,7 @@ struct LinkView: View {
 
     @State private var confirmingForget = false
 
-    private var other: String { link.role == .host ? "iPhone" : "iPad" }
+    private let other = "other device"
 
     var body: some View {
         NavigationStack {
@@ -68,7 +68,7 @@ struct LinkView: View {
                 .frame(maxWidth: 520)
                 .frame(maxWidth: .infinity)
             }
-            .navigationTitle(link.role == .host ? "iPhone camera" : "Link to iPad")
+            .navigationTitle("Link to 2nd Device")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done", action: onDone) }
@@ -80,7 +80,7 @@ struct LinkView: View {
         switch link.status {
         case .notLinked:
             VStack(spacing: 16) {
-                Text("Open WatchMySwing on your \(other) and tap \(link.role == .host ? "Link to iPad" : "Link iPhone") there too. Keep Wi-Fi on for both; they don't need to be on a network.")
+                Text("Open WatchMySwing on your \(other) and tap Link to 2nd Device there too. Keep Wi-Fi on for both; they don't need to be on a network.")
                     .multilineTextAlignment(.center)
                 Button(link.paired == nil ? "Start Linking" : "Link Again") { link.startPairing() }
                     .buttonStyle(.borderedProminent)
@@ -141,8 +141,8 @@ struct LinkView: View {
     }
 
     private var forgetButton: some View {
-        Button("Forget This \(other)", role: .destructive) { confirmingForget = true }
-            .confirmationDialog("Forget this \(other)?", isPresented: $confirmingForget, titleVisibility: .visible) {
+        Button("Forget Other Device", role: .destructive) { confirmingForget = true }
+            .confirmationDialog("Forget the other device?", isPresented: $confirmingForget, titleVisibility: .visible) {
                 Button("Forget", role: .destructive) { link.forget() }
             } message: {
                 Text("You'll need to link again with the 6-digit check before filming from two angles.")

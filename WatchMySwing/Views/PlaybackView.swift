@@ -66,6 +66,9 @@ struct PlaybackView: View {
             if case .failed(let details) = share.state { Text("Details: \(details)") }
         }
         .task { analysisQueue?.open(swingName) }
+        .onChange(of: analysis, initial: true) { _, analysis in
+            if let analysis { model.frame(from: analysis) }
+        }
         .onDisappear {
             share.cancel()
             analysisQueue?.close(swingName)
@@ -111,14 +114,14 @@ struct PlaybackView: View {
                     .clipShape(.rect(cornerRadius: 8))
                     .overlay(alignment: .topLeading) {
                         if model.players.count > 1 {
-                            Text("Clip \(index + 1)")
+                            Text(model.swing.clipNames[index])
                                 .font(.caption.bold())
                                 .padding(6)
                                 .background(.thinMaterial, in: .capsule)
                                 .padding(8)
                         }
                     }
-                    .accessibilityLabel("Clip \(index + 1) video")
+                    .accessibilityLabel("\(model.swing.clipNames[index]) video")
             }
         }
     }

@@ -55,7 +55,7 @@ struct FramingVoice {
 
     /// About how long a phrase takes to say, generously, so strikes heard meanwhile can be ignored.
     static func seconds(toSay phrase: String) -> Double {
-        1.0 + 0.45 * Double(phrase.split(separator: " ").count + 1)   // + the device's name
+        1.0 + 0.45 * Double(phrase.split(separator: " ").count)
     }
 }
 
@@ -64,19 +64,17 @@ protocol Speaker {
     func say(_ text: String)
 }
 
-/// The device's own voice, through the speaker, starting with the device's name ("iPad: step back") so it's
-/// clear which camera needs moving. It uses its own audio session, so it doesn't disturb the camera's
-/// microphone recording.
+/// The device's own voice, through the speaker. It uses its own audio session, so it doesn't disturb the
+/// camera's microphone recording.
 @MainActor
 final class SystemSpeaker: Speaker {
     private let synthesizer = AVSpeechSynthesizer()
-    private let name = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
 
     init() {
         synthesizer.usesApplicationAudioSession = false
     }
 
     func say(_ text: String) {
-        synthesizer.speak(AVSpeechUtterance(string: "\(name), \(text)"))
+        synthesizer.speak(AVSpeechUtterance(string: text))
     }
 }

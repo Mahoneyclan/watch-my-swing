@@ -67,6 +67,23 @@ final class PlaybackModel {
         }
     }
 
+    /// When the framing's own body tracking failed (Vision can refuse while other tracking runs), the
+    /// swing's analysis has tracked both clips anyway: frame from its readings around address.
+    func frame(from analysis: SwingAnalysis) {
+        guard players.count == 2, framings.contains(where: { $0 == nil }) else { return }
+        let found = swing.clips.map { clip -> GolferFraming? in
+            guard let track = analysis.tracks?.first(where: { $0.fileName == clip.url.lastPathComponent }),
+                  let first = track.poses.first?.time else { return nil }
+            let address = track.phases?.address ?? first
+            let still = track.poses.filter { $0.time >= address - 0.5 && $0.time <= address + 0.1 }
+            // Only the picture's shape matters: the framing is worked out in proportions.
+            return GolferFraming.find(in: still, picture: CGSize(width: track.aspect, height: 1))
+        }
+        guard found.allSatisfy({ $0 != nil }) else { return }
+        framingTask?.cancel()
+        framings = found
+    }
+
     var canNudge: Bool { players.count == 2 }
 
     func togglePlay() {
