@@ -24,6 +24,30 @@ you share it yourself.
 **Its limits:** the measurements are flat 2D readings from each camera, so a low or angled camera changes
 them. They're best for comparing your own swings over time. It's a guide, not a coach.
 
+## Get help
+
+Questions, problems or ideas? Email **[mahoneyclanapps+watchmyswing@gmail.com](mailto:mahoneyclanapps+watchmyswing@gmail.com)**.
+
+If you're reporting a problem, please include:
+
+- what you were doing and what happened
+- your iPhone, iPad or Mac model and its system version
+- the app version (in the App Store or TestFlight)
+- a screenshot or a short screen recording, if it helps
+
+**Please note:** I'm a novice developer and make this app as a hobby, in my spare time. I'm happy to help and I read every message, but replies and fixes may take a while, and some problems may be beyond what I can fix.
+
+## Privacy
+
+See the [privacy policy](PRIVACY.md). In short: everything stays on your devices, with no account and no tracking.
+
+---
+
+# How it works (for developers)
+
+[ARCHITECTURE.md](ARCHITECTURE.md) has the map of the code, and [SECURITY.md](SECURITY.md) what data there
+is, where it's kept and how it's protected.
+
 ## Roadmap
 
 The app is built in small steps, each one useful on its own. The ultimate aim is a live coach that watches
@@ -39,6 +63,8 @@ saved swings, analysis, visual tools, asking questions)](docs/roadmap.png)
 - iPhone and iPad linked: both angles filmed at once and reviewed on either device, framed alike.
 - Swing analysis, first part: swing phases, tempo, sway, head movement and body angles, with a shareable
   swing report.
+- A Mac as the second device, linked to an iPhone, with replays on the big screen.
+- TestFlight for testers.
 
 **Next**
 - A combined video of both angles with the tracking lines, to share.
@@ -52,14 +78,13 @@ saved swings, analysis, visual tools, asking questions)](docs/roadmap.png)
 - Ball flight and club path traced on the video.
 - A ghost of your own best swing to swing along with.
 - Asking questions about your swing, answered from its measurements.
-- A Mac laptop as another device: a third angle, a stand-in for the iPhone or iPad, and a big screen
-  for replays.
-- TestFlight, then the App Store.
+- More from the Mac: linking with an iPad, and a third angle.
+- The App Store.
 
 ## Needs
 
-- iOS 26 or later.
-- An iPhone and an iPad for two angles. One device works on its own for one angle.
+- iOS 26 or later; macOS 26 (Tahoe) or later for the Mac version.
+- One iPhone works on its own. An iPad, a Mac or a second iPhone adds a second angle.
 
 ## Building
 

@@ -62,7 +62,7 @@ targets:
         PRODUCT_NAME: WatchMySwing
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "3"
+        CURRENT_PROJECT_VERSION: "4"
         # Mac only: sandboxed, with the camera, the microphone and the local-network link allowed.
         ENABLE_APP_SANDBOX: YES
         ENABLE_HARDENED_RUNTIME: YES

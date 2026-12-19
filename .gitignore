@@ -23,3 +23,11 @@ build/
 # Raw videos and photos (large, and show real people): kept beside the code, never committed.
 # Finished store and GitHub images are committed on purpose, elsewhere.
 media/
+
+# The owner's working notes: kept on this Mac, never on GitHub (engineering standards).
+CLAUDE.md
+docs/DECISIONS.md
+docs/BACKLOG.md
+docs/plans/
+docs/review/
+docs/scorecards/
