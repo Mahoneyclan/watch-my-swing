@@ -32,4 +32,16 @@ struct CameraZoomTests {
         #expect(!zoom.usesUltraWide(0.5))
         #expect(zoom.clamped(10) == 2)
     }
+
+    /// Which picture each camera films: Full HD at its fastest, or on a Mac camera without Full HD (older
+    /// MacBooks film 720p) the biggest picture it has, never one bigger than Full HD.
+    @Test(arguments: [
+        ([(1920, 1080, 30.0), (1920, 1080, 240.0), (3840, 2160, 60.0), (1280, 720, 240.0)], 1),  // iPhone
+        ([(1280, 720, 30.0), (640, 480, 30.0)], 0),                                              // older Mac
+        ([(3840, 2160, 30.0)], nil),                                                             // too big
+    ])
+    func filmsFullHDOrTheBiggestBelowIt(sizes: [(Int, Int, Double)], chosen: Int?) {
+        let formats = sizes.map { CameraLens.FormatSize(width: $0.0, height: $0.1, maxFrameRate: $0.2) }
+        #expect(CameraLens.bestFormat(formats) == chosen)
+    }
 }

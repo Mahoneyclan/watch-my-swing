@@ -2,6 +2,7 @@
 // (to fit the golfer in a tight space), 1× and up with the main lens. The ultra-wide is offered only where
 // it films as fast as the main lens (measured 15 Dec 2026: iPhone 17 back 240 fps and iPad Air front 60 fps
 // yes; iPhone 17 front no, 30 fps; iPad Air back has none). Plan: docs/plans/camera-zoom.md.
+// On a Mac there's no front or back: it films with its own camera, or an iPhone used as its webcam.
 import AVFoundation
 
 struct CameraZoom: Sendable, Equatable {
@@ -46,7 +47,7 @@ enum CameraLens {
     }
 
     static func lenses(for side: CameraSide) -> Lenses? {
-        guard let main = lens(.builtInWideAngleCamera, side) else { return nil }
+        guard let main = lens(.builtInWideAngleCamera, side) ?? macCamera() else { return nil }
         let ultraWide = lens(.builtInUltraWideCamera, side).flatMap { ultraWide in
             offersUltraWide(mainFrameRate: maxFrameRate(of: main.format),
                             ultraWideFrameRate: maxFrameRate(of: ultraWide.format)) ? ultraWide : nil
@@ -81,12 +82,38 @@ enum CameraLens {
         format.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0
     }
 
-    private static func lens(_ type: AVCaptureDevice.DeviceType, _ side: CameraSide) -> Lens? {
-        guard let device = AVCaptureDevice.default(type, for: .video, position: side.position) else { return nil }
-        let fullHD = device.formats.filter {
-            let size = CMVideoFormatDescriptionGetDimensions($0.formatDescription)
-            return size.width == 1920 && size.height == 1080
+    struct FormatSize: Equatable {
+        let width: Int
+        let height: Int
+        let maxFrameRate: Double
+    }
+
+    /// Full HD at its fastest. A camera without Full HD (older Mac cameras film 720p) gets its biggest
+    /// picture below that, at its fastest; nothing bigger, which would only slow filming down.
+    static func bestFormat(_ sizes: [FormatSize]) -> Int? {
+        sizes.indices.filter { sizes[$0].width <= 1920 && sizes[$0].height <= 1080 }.max {
+            let (a, b) = (sizes[$0], sizes[$1])
+            return (a.width * a.height, a.maxFrameRate) < (b.width * b.height, b.maxFrameRate)
         }
-        return fullHD.max { maxFrameRate(of: $0) < maxFrameRate(of: $1) }.map { Lens(device: device, format: $0) }
+    }
+
+    private static func lens(_ type: AVCaptureDevice.DeviceType, _ side: CameraSide) -> Lens? {
+        AVCaptureDevice.default(type, for: .video, position: side.position).flatMap(lens(on:))
+    }
+
+    /// The Mac's own camera first, then an iPhone used as its webcam, then any other plugged-in camera.
+    private static func macCamera() -> Lens? {
+        guard ProcessInfo.processInfo.isMacCatalystApp else { return nil }
+        return AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .continuityCamera, .external],
+                                                mediaType: .video, position: .unspecified)
+            .devices.lazy.compactMap(lens(on:)).first
+    }
+
+    private static func lens(on device: AVCaptureDevice) -> Lens? {
+        let sizes = device.formats.map {
+            let size = CMVideoFormatDescriptionGetDimensions($0.formatDescription)
+            return FormatSize(width: Int(size.width), height: Int(size.height), maxFrameRate: maxFrameRate(of: $0))
+        }
+        return bestFormat(sizes).map { Lens(device: device, format: device.formats[$0]) }
     }
 }

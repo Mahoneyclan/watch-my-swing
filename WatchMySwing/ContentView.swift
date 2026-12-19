@@ -6,8 +6,9 @@ struct ContentView: View {
     @State private var analysisQueue: AnalysisQueue?
     @AppStorage(CameraSide.storageKey) private var cameraSide = CameraSide.back
     @State private var coordinator = SessionCoordinator(
+        // A Mac counts as an iPad here (.pad), so it starts the link and films face-on.
         link: LinkModel(role: UIDevice.current.userInterfaceIdiom == .pad ? .host : .joiner,
-                        name: UIDevice.current.model, transport: NetworkLink(), store: KeychainPairStore()),
+                        name: ProcessInfo.processInfo.isMacCatalystApp ? "Mac" : UIDevice.current.model, transport: NetworkLink(), store: KeychainPairStore()),
         library: SwingLibrary.onDevice(),
         makeCamera: { CameraRecorder() })
     @Environment(\.scenePhase) private var scenePhase

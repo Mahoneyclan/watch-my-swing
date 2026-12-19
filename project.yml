@@ -11,7 +11,7 @@ settings:
   base:
     SWIFT_VERSION: 6.0
     TARGETED_DEVICE_FAMILY: "1,2"
-    SUPPORTS_MACCATALYST: NO
+    SUPPORTS_MACCATALYST: YES
     SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
     ENABLE_PREVIEWS: YES
     CODE_SIGN_STYLE: Automatic
@@ -21,9 +21,16 @@ targets:
   WatchMySwing:
     type: application
     platform: auto
-    supportedDestinations: [iOS]
+    supportedDestinations: [iOS, macCatalyst]
     sources:
       - path: WatchMySwing
+    entitlements:
+      path: WatchMySwing/WatchMySwing.entitlements
+      properties:
+        # The Mac needs this to save the link in the Keychain (error -34018 without it). It names the
+        # group iPhone and iPad already use by default, so links saved there are still found.
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.mahoney.watchmyswing
     info:
       path: WatchMySwing/Info.plist
       properties:
@@ -55,10 +62,15 @@ targets:
         PRODUCT_NAME: WatchMySwing
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "1"
-        # Mac only: sandboxed. Add file or network access here when the app needs it.
+        CURRENT_PROJECT_VERSION: "2"
+        # Mac only: sandboxed, with the camera, the microphone and the local-network link allowed.
         ENABLE_APP_SANDBOX: YES
         ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_RESOURCE_ACCESS_CAMERA: YES
+        ENABLE_RESOURCE_ACCESS_AUDIO_INPUT: YES
+        ENABLE_INCOMING_NETWORK_CONNECTIONS: YES
+        ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
+        ENABLE_USER_SELECTED_FILES: readonly
     scheme:
       testTargets:
         - WatchMySwingTests
@@ -66,7 +78,7 @@ targets:
   WatchMySwingTests:
     type: bundle.unit-test
     platform: auto
-    supportedDestinations: [iOS]
+    supportedDestinations: [iOS, macCatalyst]
     sources:
       - path: WatchMySwingTests
     dependencies:

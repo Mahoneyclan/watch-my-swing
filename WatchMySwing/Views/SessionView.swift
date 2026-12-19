@@ -99,15 +99,18 @@ struct SessionView: View {
     private var topBar: some View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
-                Button {
-                    Task { await model.switchCamera() }
-                } label: {
-                    Image(systemName: "arrow.triangle.2.circlepath.camera")
-                        .frame(width: 44, height: 44)
-                        .background(.regularMaterial, in: .circle)
+                // A Mac has one camera, with no front or back to switch between.
+                if !ProcessInfo.processInfo.isMacCatalystApp {
+                    Button {
+                        Task { await model.switchCamera() }
+                    } label: {
+                        Image(systemName: "arrow.triangle.2.circlepath.camera")
+                            .frame(width: 44, height: 44)
+                            .background(.regularMaterial, in: .circle)
+                    }
+                    .disabled(!model.canSwitchCamera)
+                    .accessibilityLabel(model.side == .back ? "Switch to front camera" : "Switch to back camera")
                 }
-                .disabled(!model.canSwitchCamera)
-                .accessibilityLabel(model.side == .back ? "Switch to front camera" : "Switch to back camera")
                 Spacer(minLength: 0)
                 Button {
                     Task {
