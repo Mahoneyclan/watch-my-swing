@@ -39,7 +39,7 @@ struct SwingsView: View {
                 }
             }
         }
-        .navigationTitle("Swings")
+        .navigationTitle("All Swings")
         .toolbar { toolbar }
         // If the folder can't be measured the figure is left out; Settings shows the same with its error.
         .task(id: sessions) { bytes = try? await coordinator.storageUsed() }
@@ -62,7 +62,7 @@ struct SwingsView: View {
                     .disabled(chosen.isEmpty)
                 Button("Cancel") { self.chosen = nil }
             } else if !sessions.isEmpty {
-                Button("Select") {
+                Button("Choose") {
                     failure = nil
                     chosen = []
                 }

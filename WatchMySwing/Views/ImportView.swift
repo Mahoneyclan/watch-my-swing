@@ -27,7 +27,7 @@ struct ImportView: View {
                 ContentUnavailableView {
                     Label("Choose your swing", systemImage: "figure.golf")
                 } description: {
-                    Text("Pick one video, or two videos of the same swing from different angles. Two videos are lined up on the sound of impact.")
+                    Text("Choose one video, or two videos of the same swing from different angles. Two videos are lined up on the sound of impact.")
                 } actions: {
                     PhotosPicker(selection: $selection, maxSelectionCount: 2, matching: .videos,
                                  preferredItemEncoding: .current) {

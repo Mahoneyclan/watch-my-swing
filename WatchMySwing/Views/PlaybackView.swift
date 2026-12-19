@@ -39,7 +39,7 @@ struct PlaybackView: View {
             }
             ToolbarItemGroup(placement: .primaryAction) {
                 Toggle(isOn: $showsTracking) {
-                    Label("Body tracking lines", systemImage: "figure.golf")
+                    Label("Analysis Lines", systemImage: "figure.golf")
                 }
                 .toggleStyle(.button)
                 shareMenu
@@ -56,14 +56,15 @@ struct PlaybackView: View {
                 .background(.regularMaterial, in: .rect(cornerRadius: 16))
             }
         }
+        // The same orange box as every other error; it goes when the report is tried again.
+        .safeAreaInset(edge: .top) {
+            if case .failed(let details) = share.state {
+                FailureView(message: "The swing report couldn't be made.", details: details)
+                    .padding(.horizontal)
+            }
+        }
         .sheet(isPresented: Binding(get: { share.isReady }, set: { if !$0 { share.finished() } })) {
             if case .ready(let files) = share.state { ShareSheet(items: files) }
-        }
-        .alert("The swing report couldn't be made.", isPresented: Binding(
-            get: { if case .failed = share.state { true } else { false } }, set: { if !$0 { share.finished() } })) {
-            Button("OK") { share.finished() }
-        } message: {
-            if case .failed(let details) = share.state { Text("Details: \(details)") }
         }
         .task { analysisQueue?.open(swingName) }
         .onChange(of: analysis, initial: true) { _, analysis in
@@ -81,11 +82,11 @@ struct PlaybackView: View {
             Button {
                 if let analysis { share.makeReport(for: model, analysis: analysis) }
             } label: {
-                Label("Swing report (PDF and photos)", systemImage: "doc.richtext")
+                Label("Swing Report (PDF and Photos)", systemImage: "doc.richtext")
             }
             .disabled(analysis == nil || share.state == .making)
             ShareLink(items: model.swing.clips.map(\.url)) {
-                Label("Videos", systemImage: "video")
+                Label("Angle Videos", systemImage: "video")
             }
         } label: {
             Label("Share", systemImage: "square.and.arrow.up")

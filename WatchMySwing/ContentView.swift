@@ -15,17 +15,16 @@ struct ContentView: View {
 
     var body: some View {
         NavigationStack {
+            HomeView(link: coordinator.link, lastSession: coordinator.lastSession,
+                     onStartSession: startSession, swingStorage: coordinator) { swing in
+                playback = PlaybackModel(swing: swing)
+            }
+            .navigationTitle("WatchMySwing")
+        }
+        // A swing opens as a card with Done, the same as from All Swings and the filming screen.
+        .sheet(isPresented: Binding(get: { playback != nil }, set: { if !$0 { closePlayback() } })) {
             if let playback {
-                PlaybackView(model: playback) {
-                    playback.tearDown()
-                    self.playback = nil
-                }
-            } else {
-                HomeView(link: coordinator.link, lastSession: coordinator.lastSession,
-                         onStartSession: startSession, swingStorage: coordinator) { swing in
-                    playback = PlaybackModel(swing: swing)
-                }
-                .navigationTitle("WatchMySwing")
+                NavigationStack { PlaybackView(model: playback, onClose: closePlayback) }
             }
         }
         .task {
@@ -53,6 +52,11 @@ struct ContentView: View {
         return AnalysisQueue(analyzer: BodyMeasures(), store: AnalysisStore(container: container)) { name in
             library.sessions.lazy.flatMap(\.swings).first { $0.url.lastPathComponent == name }
         }
+    }
+
+    private func closePlayback() {
+        playback?.tearDown()
+        playback = nil
     }
 
     private func startSession(with club: ClubGroup) {

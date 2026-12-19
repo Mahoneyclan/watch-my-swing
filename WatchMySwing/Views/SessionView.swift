@@ -118,7 +118,7 @@ struct SessionView: View {
                         onClose()
                     }
                 } label: {
-                    Text(model.status == .ended ? "Close" : "End Session")
+                    Text(model.status == .ended ? "Done" : "End Session")
                         .lineLimit(1)
                         .fixedSize()
                         .frame(minHeight: 44)

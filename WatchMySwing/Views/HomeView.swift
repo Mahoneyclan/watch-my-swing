@@ -110,7 +110,7 @@ struct HomeView: View {
                     .disabled(chosen.isEmpty)
                 Button("Cancel") { self.chosen = nil }
             } else {
-                Button("Select") {
+                Button("Choose") {
                     deleteFailure = nil
                     chosen = []
                 }

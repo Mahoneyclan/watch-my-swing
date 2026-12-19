@@ -49,7 +49,7 @@ struct LoadedSwing: Sendable {
     /// What each clip is called on screen: its view, or "Clip 1", "Clip 2" when the views aren't known.
     var clipNames: [String] {
         let known = clips.indices.map { $0 < views.count ? views[$0] : nil }
-        guard known.allSatisfy({ $0 != nil }) else { return clips.indices.map { "Clip \($0 + 1)" } }
+        guard known.allSatisfy({ $0 != nil }) else { return clips.indices.map { "Angle \($0 + 1)" } }
         return known.compactMap { $0?.label }
     }
 

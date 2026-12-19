@@ -1,5 +1,5 @@
 // The instant replay after a swing is captured: from just before impact to just after, at quarter speed.
-// Tap to close it early. Filming carries on underneath.
+// Done, or a tap anywhere, closes it early. Filming carries on underneath.
 import AVFoundation
 import SwiftUI
 
@@ -34,17 +34,18 @@ struct ReplayView: View {
                     .background(.thinMaterial, in: .capsule)
                     .padding(8)
             }
-            .overlay(alignment: .bottom) {
-                Text("Tap to close")
-                    .font(.caption)
-                    .padding(6)
+            .contentShape(.rect)
+            .onTapGesture(perform: onFinish)
+            .overlay(alignment: .topTrailing) {
+                Button("Done", action: onFinish)
+                    .font(.caption.bold())
+                    .frame(minWidth: 44, minHeight: 44)
+                    .padding(.horizontal, 6)
                     .background(.thinMaterial, in: .capsule)
                     .padding(8)
             }
-            .contentShape(.rect)
-            .onTapGesture(perform: onFinish)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityLabel("Swing \(swing.number) replay. Tap to close.")
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Swing \(swing.number) replay")
             .task { await play() }
             .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification,
                                                             object: player.currentItem)) { _ in onFinish() }
